@@ -7,7 +7,7 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.web.SecurityFilterChain;
 
 @Configuration(proxyBeanMethods = false)
-class SecurityConfiguration {
+public class SecurityConfiguration {
     @Bean
     SecurityFilterChain applicationSecurity(HttpSecurity http) throws Exception {
         http.authorizeHttpRequests(requests -> requests

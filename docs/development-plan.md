@@ -20,6 +20,8 @@ No change to the mandatory product limits or stack is proposed.
 
 ## Phases and gates
 
+Phase 3 was requested as a persistence-only phase. Its delivered scope is the MySQL schema, JPA repositories, transactional data operations and MySQL tests. The broader session and room work in row 3 below remains a separate future request, including cookie authentication, random code and name generation, throttling and HTTP endpoints. Later phases still depend on those gates.
+
 | Phase | Depends on | Scope | Acceptance gate |
 | --- | --- | --- | --- |
 | 1. Planning | Repository inspection | Nine linked design documents covering R1–R7 | Check links, shared terminology, limits, schemas, diagrams and explicit assumptions. No application changes. |

@@ -64,10 +64,10 @@ sequenceDiagram
     participant D as MySQL
     participant S as Private S3
     C->>A: POST raw bytes with length and request ID
-    A->>D: Check membership and reserve capacity
+    A->>D: Check membership and insert PENDING file with HELD reservation
     A->>S: Stream bounded PUT to generated key
     alt Verified size and access still valid
-        A->>D: Commit READY file and consume reservation
+        A->>D: Mark file READY and consume reservation
         A-->>C: File metadata
     else Interrupted, mismatched or revoked
         A->>D: Mark for compensation if present

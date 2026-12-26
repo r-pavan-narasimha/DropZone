@@ -1,8 +1,8 @@
 # Deployment design
 
-## Current Phase 2 setup
+## Current local setup
 
-Follow the [PowerShell instructions](../README.md). The host-run development profile uses Vite on 127.0.0.1:5173 and Spring Boot on 127.0.0.1:18080 to avoid a local port conflict. The future internal container port remains 8080. Vite proxies the health path only. Compose binds MySQL and RabbitMQ to loopback for this host JVM. The application uses the non-root database user. Flyway initializes schema history on empty MySQL and Hibernate validates the schema. Domain migrations begin in Phase 3.
+Follow the [PowerShell instructions](../README.md). The host-run development profile uses Vite on 127.0.0.1:5173 and Spring Boot on 127.0.0.1:18080 to avoid a local port conflict. The future internal container port remains 8080. Vite proxies the health path only. Compose binds MySQL and RabbitMQ to loopback for this host JVM. The application uses the non-root database user. Flyway applies the [V1 schema](database-design.md) and Hibernate validates it at startup.
 
 The test profile is limited to test resources. The isolated web tests exclude database and broker auto-configuration. The Maven integration profile uses temporary containers with dynamic credentials. A test-only migration creates a probe table in disposable MySQL and verifies that a repeat migration applies no changes. The application JAR excludes the probe. Flyway 11.20.3 is pinned for MySQL 8.4 compatibility because the Spring Boot default warned about the database version. The CI workflow verifies both builds without AWS access.
 

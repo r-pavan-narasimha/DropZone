@@ -2,7 +2,7 @@
 
 **Share now. Disappear later.**
 
-Phase 2 runs a local connection-status page and an aggregate health endpoint. There are no accounts, rooms, chat, file transfers or AWS calls. See the [architecture](docs/architecture.md), [phase plan](docs/development-plan.md) and [project rules](AGENTS.md).
+Phase 3 adds the [MySQL persistence layer](docs/database-design.md). The only public application endpoint remains the aggregate health check used by the local connection-status page. No session, room, chat or upload endpoints or AWS calls are enabled. See the [architecture](docs/architecture.md), [phase plan](docs/development-plan.md) and [project rules](AGENTS.md).
 
 ## Windows prerequisites
 
