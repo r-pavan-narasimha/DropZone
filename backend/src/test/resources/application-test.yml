@@ -1,0 +1,17 @@
+spring:
+  flyway:
+    locations: classpath:db/migration,classpath:db/test-migration
+  main:
+    banner-mode: off
+  datasource:
+    url: jdbc:mysql://127.0.0.1:1/unused
+    username: unused
+    password: unused
+  rabbitmq:
+    host: 127.0.0.1
+    port: 1
+    username: unused
+    password: unused
+logging:
+  level:
+    root: WARN

@@ -1,8 +1,14 @@
 # Deployment design
 
-Planning only. No cloud resources, infrastructure templates, workflows or Compose files are created in Phase 1. Explicit approval is required before any deployment or charge.
+## Current Phase 2 setup
 
-## Local topology
+Follow the [PowerShell instructions](../README.md). The host-run development profile uses Vite on 127.0.0.1:5173 and Spring Boot on 127.0.0.1:18080 to avoid a local port conflict. The future internal container port remains 8080. Vite proxies the health path only. Compose binds MySQL and RabbitMQ to loopback for this host JVM. The application uses the non-root database user. Flyway initializes schema history on empty MySQL and Hibernate validates the schema. Domain migrations begin in Phase 3.
+
+The test profile is limited to test resources. The isolated web tests exclude database and broker auto-configuration. The Maven integration profile uses temporary containers with dynamic credentials. A test-only migration creates a probe table in disposable MySQL and verifies that a repeat migration applies no changes. The application JAR excludes the probe. Flyway 11.20.3 is pinned for MySQL 8.4 compatibility because the Spring Boot default warned about the database version. The CI workflow verifies both builds without AWS access.
+
+Development HTTP is limited to this local health page. The target TLS proxy below is required before secure session flows. No AWS client is constructed in this phase. Local object storage is deferred until file work, so the local endpoint requirement below applies when storage is enabled. No cloud resources have been provisioned. Explicit approval is required before any deployment or charge.
+
+## Target local topology
 
 Use Docker Compose with a private network. Publish only Nginx on loopback for browser use. Use a locally trusted development certificate so secure cookies and WSS follow the production path. Configure the same paths in development and production.
 

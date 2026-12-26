@@ -1,0 +1,4 @@
+CREATE TABLE migration_probe (
+    id BIGINT PRIMARY KEY,
+    created_at DATETIME(6) NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

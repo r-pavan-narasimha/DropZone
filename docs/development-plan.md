@@ -1,12 +1,14 @@
 # Implementation roadmap
 
-Start with [requirements](requirements.md) and [architecture](architecture.md). Phase 1 is documentation only. Later phases are proposed work packages, each requiring a request before implementation. A completed design does not authorize deployment.
+Start with [requirements](requirements.md) and [architecture](architecture.md). Phase 1 covers planning. Phase 2 adds the [local foundation](../README.md), CI configuration and health page. Later phases require separate requests. A completed design does not authorize deployment.
+
+The backend uses Java 21, Spring Boot 3.5.16, Maven 3.9.16 and AWS SDK S3 2.61.7. Spring Boot manages JUnit 5, Mockito and Testcontainers. The frontend uses Node 24, React 19, TypeScript 5.9, Vite 8 and Tailwind 4. Exact frontend dependencies are locked in package-lock.json. Optional S3 emulation and provider selection move to the file phase because this phase has no storage operations.
 
 ## Decisions to review
 
 | Before phase | Proposed decision | Consequence |
 | --- | --- | --- |
-| 2 | One application instance and local S3-compatible test storage | Simple broker, in-memory presence and local throttles require one instance. Review the storage provider and stable dependency matrix before pinning. |
+| 2 | One application instance and local MySQL and RabbitMQ | Simple broker, in-memory presence and local throttles require one instance. Select the local storage provider before phase 6. |
 | 3 | 60-minute default, 1–1,440 minute range, seat held across disconnect, session refreshed on create/join | Lost cookies may leave seats occupied. Confirm the tradeoff between reconnection and capacity. |
 | 4 | 30-second scans and 15-minute healthy cleanup target | Measure under outages and verify recovery. Access ends at the deadline in all cases. |
 | 5 | Full history for later joiners, Unicode code points, 30-second reconciliation | Disclose visibility to participants and verify reconnect load. |

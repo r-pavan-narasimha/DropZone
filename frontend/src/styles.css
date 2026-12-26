@@ -1,0 +1,7 @@
+@import 'tailwindcss';
+body {
+  color: #201e3c;
+  font-family: Inter, 'Segoe UI', system-ui, sans-serif;
+  background:
+    radial-gradient(ellipse at 50% 38%, #eeedff, transparent 70%), #f8f9fe;
+}

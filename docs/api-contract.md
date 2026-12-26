@@ -1,5 +1,11 @@
 # REST contract v1
 
+## Implemented in Phase 2
+
+GET `/api/v1/health` is the only public application endpoint. It requires no session and returns HTTP 200 with `{"status":"UP"}` or HTTP 503 with `{"status":"DOWN"}` when an active health indicator fails. The development application checks MySQL and RabbitMQ through Actuator. No component details, exception messages or management index are exposed. Startup failure can leave the entire endpoint unreachable. Clients must distinguish this from an explicit DOWN response.
+
+All session and room operations below are future contracts. The public health check is exempt from the future cookie and application error-envelope requirements.
+
 Proposed same-origin base `/api/v1`. JSON uses UTF-8 and camelCase. Times are RFC 3339 UTC strings ending in Z, identifiers UUID strings, sizes integer bytes. Sequence numbers are decimal strings on the wire to preserve BIGINT precision. All endpoints return `Cache-Control: no-store`. No client supplies identity, role, storage key or server time.
 
 ## Authentication
