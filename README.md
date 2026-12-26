@@ -16,6 +16,8 @@ winget install --exact --id Docker.DockerDesktop
 
 Open a new terminal. Use JDK 21 and Node.js 24 LTS. The wrapper downloads Maven 3.9.16 on first use. A global Maven install is unnecessary. If another JDK is the default, select JDK 21 in each backend terminal.
 
+Replace `D:\DropZone` with the path to your clone.
+
 ```powershell
 Set-Location D:\DropZone
 $jdk = Get-ChildItem -Directory -Path '.\.local\jdk-21*','C:\Program Files\Eclipse Adoptium\jdk-21*' -ErrorAction SilentlyContinue | Select-Object -First 1
