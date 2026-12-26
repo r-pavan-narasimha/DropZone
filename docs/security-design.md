@@ -14,10 +14,18 @@ The browser, invitation bearer, uploaded content and all client-supplied identif
 | Missed expiry or failed cleanup | Independent deadline checks, leases, watchdog and orphan scans | Simulate unavailable dependencies and monitor deletion lag. |
 | Telemetry or credential leakage | Allowlisted fields, least privilege, retention limits | Inspect proxy, framework, broker and CI output with synthetic canaries. |
 
+## Phase 4 implementation
+
+The room API uses stateless Spring Security authentication with the internal session UUID as principal. The browser receives only an opaque credential, never that UUID. Unauthenticated room operations fail. Only the original active creator membership can close the room. Neither a code nor a user-supplied membership identifier is accepted as proof of identity.
+
+Production defaults to the Secure cookie described below. Only the development and test profiles use `dz-dev` without Secure for local HTTP. Development binds to loopback and expects the exact origin `http://127.0.0.1:5173`. Configure `DROPZONE_ORIGIN` for the trusted HTTPS site outside local use. Never enable the dev profile on a public host. Do not trust client forwarding headers. The current buckets use the direct connection address, so clients behind a proxy share its IP budget. Review trusted proxy handling before deployment.
+
+The custom filter checks Origin and a session-bound HMAC header on room writes. Bootstrap instead requires an exact Origin, a dedicated header and JSON. A fresh 256-bit CSRF secret is generated at process start. Restart invalidates CSRF tokens, and re-bootstrap recovers one without changing a still-valid session. The filter rejects ambiguous cookies and repeated security headers. Raw database exception logging from Hibernate's SQL helper is suppressed because duplicate-key diagnostics can contain codes.
+
 ## Anonymous sessions
 
 - Generate 32 random bytes with a cryptographically secure generator. Store a SHA-256 digest in MySQL. Use a host-only `__Host-dz` cookie with Secure, HttpOnly, SameSite=Lax, Path=/ and no Domain. No session IDs in URLs, client storage, STOMP payloads or responses.
-- Proposed server validity is 24 hours from bootstrap, refreshed to 24 hours on successful create or join so it covers the room lifetime. Refresh cookie expiry at the same time. Reject expired identities before renewal. Never extend a room by extending a session. A lost cookie cannot recover a membership.
+- Server validity is 24 hours from bootstrap, refreshed to 24 hours on successful create or join so it covers the room lifetime. Refresh cookie expiry at the same time. Reject expired identities before renewal. Never extend a room by extending a session. A lost cookie cannot recover a membership.
 - Issue a session-bound CSRF token on bootstrap, for example an HMAC of the opaque token with a separate server secret. Compare securely. Keep the token in memory. Use the [REST rules](api-contract.md) and require it on STOMP CONNECT. Disable cross-origin API access. Validate exact scheme, host and port. Trust forwarding headers only from the configured proxy.
 - Authenticate HTTP upgrade and bind the principal. Explicitly guard outbound frames because [Spring Security WebSocket authorization](https://docs.spring.io/spring-security/reference/servlet/integrations/websocket.html) covers inbound messaging. Reject unknown destinations by default. See also [OWASP session guidance](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html).
 
@@ -25,7 +33,7 @@ The browser, invitation bearer, uploaded content and all client-supplied identif
 
 Choose five independent uniform A–Z letters with a secure random generator and enforce uniqueness in MySQL. There are only 11,881,376 possible codes. Never use one as a reusable authorization credential. A full-room response can reveal a valid code. Do not provide discovery or search. Generate QR locally for `https://<host>/join#CODE`, read and clear the fragment immediately and require confirmation. Use no third-party analytics.
 
-Proposed initial single-instance limits use bounded token buckets with the listed refill rate and capacity equal to the listed count. Apply all relevant buckets. Use short-lived in-memory counters and avoid logging raw addresses or guesses.
+Bootstrap, creation, join and room read limits are implemented. Room leave and close share the read budget. Socket, chat and transfer limits remain proposals. Single-instance limits use bounded token buckets with the listed refill rate and capacity equal to the listed count. Apply all relevant buckets. Use short-lived in-memory counters and avoid logging raw addresses or guesses.
 
 | Action | Initial limit |
 | --- | --- |

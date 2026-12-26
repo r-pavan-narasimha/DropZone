@@ -1,5 +1,6 @@
 package com.dropzone.room.entity;
 
+import com.dropzone.common.DomainFailure;
 import com.dropzone.common.entity.IdentifiedEntity;
 import jakarta.persistence.*;
 import org.hibernate.annotations.JdbcTypeCode;
@@ -46,7 +47,7 @@ public class Room extends IdentifiedEntity {
 
     public void requireActive(Instant now) {
         if (state != State.ACTIVE || now.isBefore(createdAt) || !now.isBefore(expiresAt)) {
-            throw new IllegalStateException("Room unavailable");
+            throw new DomainFailure(DomainFailure.Reason.EXPIRED);
         }
     }
 
@@ -82,6 +83,11 @@ public class Room extends IdentifiedEntity {
         }
         state = State.EXPIRED;
         return true;
+    }
+
+    public void closeEarly(Instant now) {
+        requireActive(now);
+        state = State.EXPIRED;
     }
 
     public boolean claimCleanup(UUID owner, Instant now, Instant until) {

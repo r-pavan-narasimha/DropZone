@@ -2,7 +2,7 @@
 
 **Share now. Disappear later.**
 
-Phase 3 adds the [MySQL persistence layer](docs/database-design.md). The only public application endpoint remains the aggregate health check used by the local connection-status page. No session, room, chat or upload endpoints or AWS calls are enabled. See the [architecture](docs/architecture.md), [phase plan](docs/development-plan.md) and [project rules](AGENTS.md).
+Phase 4 provides [anonymous sessions and room management](docs/api-contract.md) on the [MySQL persistence layer](docs/database-design.md). The browser UI is still the connection-status page. The [two-client PowerShell example](docs/api-contract.md#example-with-two-clients) exercises the backend. Chat, file transfer and cleanup delivery are deferred. See the [architecture](docs/architecture.md), [phase plan](docs/development-plan.md) and [project rules](AGENTS.md).
 
 ## Windows prerequisites
 
@@ -64,7 +64,7 @@ Set-Location D:\DropZone\frontend
 npm.cmd run dev
 ```
 
-Open [the status page](http://127.0.0.1:5173/). Press **Check again** to refresh. The browser uses a relative URL through Vite. No cross-origin configuration or browser credentials are needed.
+Open [the status page](http://127.0.0.1:5173/). Press **Check again** to refresh. Vite proxies `/api/v1/`. Use exactly `http://127.0.0.1:5173` as the local origin for room writes. The health endpoint remains public. Local HTTP cookies are for loopback development only. Outside dev and test, set `DROPZONE_ORIGIN` to the exact trusted HTTPS origin and use TLS.
 
 **Terminal 3** — check direct and proxied results.
 

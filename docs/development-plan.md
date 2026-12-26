@@ -20,7 +20,7 @@ No change to the mandatory product limits or stack is proposed.
 
 ## Phases and gates
 
-Phase 3 was requested as a persistence-only phase. Its delivered scope is the MySQL schema, JPA repositories, transactional data operations and MySQL tests. The broader session and room work in row 3 below remains a separate future request, including cookie authentication, random code and name generation, throttling and HTTP endpoints. Later phases still depend on those gates.
+The requested sequence now has Phase 3 for persistence and Phase 4 for anonymous authentication and room management, including owner closure. The table below preserves the original planning numbers. Its sessions and rooms gate spans the two delivered phases. Automated cleanup, originally proposed as row 4, remains a separate future request.
 
 | Phase | Depends on | Scope | Acceptance gate |
 | --- | --- | --- | --- |

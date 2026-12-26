@@ -21,6 +21,8 @@ public class Membership extends IdentifiedEntity {
     private String displayName;
     private Instant joinedAt;
     private Instant leftAt;
+    @Column(updatable = false)
+    private boolean creator;
     @Enumerated(EnumType.STRING)
     @JdbcTypeCode(SqlTypes.VARCHAR)
     private State state;
@@ -29,6 +31,11 @@ public class Membership extends IdentifiedEntity {
     }
 
     public Membership(UUID roomId, AnonymousSession session, String displayName, Instant joinedAt) {
+        this(roomId, session, displayName, joinedAt, false);
+    }
+
+    public Membership(UUID roomId, AnonymousSession session, String displayName, Instant joinedAt, boolean creator) {
+        this.creator = creator;
         this.roomId = roomId;
         this.session = session;
         this.displayName = displayName;
@@ -41,6 +48,10 @@ public class Membership extends IdentifiedEntity {
             state = State.LEFT;
             leftAt = now;
         }
+    }
+
+    public boolean isCreator() {
+        return creator;
     }
 
     public UUID getRoomId() {

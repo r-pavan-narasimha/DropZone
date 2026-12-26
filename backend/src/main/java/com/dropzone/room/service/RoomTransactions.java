@@ -1,5 +1,6 @@
 package com.dropzone.room.service;
 
+import com.dropzone.common.DomainFailure;
 import com.dropzone.membership.dto.MemberScope;
 import com.dropzone.membership.entity.Membership;
 import com.dropzone.membership.repository.MembershipRepository;
@@ -35,19 +36,19 @@ public class RoomTransactions {
     public MemberScope insertWithCreator(String code, int minutes, UUID sessionId, String displayName) {
         Instant now = RoomAccess.now();
         Room room = rooms.saveAndFlush(new Room(code, now, now.plus(minutes, ChronoUnit.MINUTES)));
-        return admit(room, sessionId, displayName);
+        return admit(room, sessionId, displayName, true);
     }
 
     public MemberScope admitByCode(String code, UUID sessionId, String displayName) {
         UUID roomId = rooms.findActiveId(code, RoomAccess.now()).orElseThrow();
         Room room = access.lockRoom(roomId);
         if (!room.getCode().equals(code)) {
-            throw new IllegalStateException("Invalid code");
+            throw new DomainFailure(DomainFailure.Reason.MISSING);
         }
-        return admit(room, sessionId, displayName);
+        return admit(room, sessionId, displayName, false);
     }
 
-    private MemberScope admit(Room room, UUID sessionId, String displayName) {
+    private MemberScope admit(Room room, UUID sessionId, String displayName, boolean creator) {
         AnonymousSession session = access.lockSession(sessionId);
         Instant now = RoomAccess.now();
         session.requireValid(now);
@@ -58,9 +59,9 @@ public class RoomTransactions {
         Membership member = memberships.findActive(room.getId(), sessionId).orElse(null);
         if (member == null) {
             if (memberships.countActive(room.getId()) >= room.getParticipantCapacity()) {
-                throw new IllegalStateException("Room full");
+                throw new DomainFailure(DomainFailure.Reason.FULL);
             }
-            member = memberships.save(new Membership(room.getId(), session, displayName, now));
+            member = memberships.save(new Membership(room.getId(), session, displayName, now, creator));
         }
         Instant checked = RoomAccess.now();
         session.requireValid(checked);

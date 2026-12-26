@@ -87,8 +87,8 @@ class PersistenceIT {
     @Test
     void productionMigrationAndUtcRoundTrip(@Autowired Flyway flyway) {
         flyway.validate();
-        assertThat(flyway.info().applied()).hasSize(1);
-        assertThat(flyway.info().current().getVersion().toString()).isEqualTo("1");
+        assertThat(flyway.info().applied()).hasSize(2);
+        assertThat(flyway.info().current().getVersion().toString()).isEqualTo("2");
         assertThat(flyway.migrate().migrationsExecuted).isZero();
         assertThat(sql.queryForObject("SELECT @@session.time_zone", String.class)).isEqualTo("+00:00");
         assertThat(sql.queryForObject("SELECT @@transaction_isolation", String.class)).isEqualTo("READ-COMMITTED");

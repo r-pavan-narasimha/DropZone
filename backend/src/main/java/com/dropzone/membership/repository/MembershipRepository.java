@@ -20,4 +20,10 @@ public interface MembershipRepository extends JpaRepository<Membership, UUID> {
             and m.session.expiresAt <= :now
             """)
     List<Membership> expiredSeats(UUID roomId, Instant now);
+
+    @Query("""
+            select m from Membership m where m.roomId = :roomId and m.state = 'ACTIVE'
+            and m.session.expiresAt > :now order by m.creator desc, m.joinedAt, m.id
+            """)
+    List<Membership> participants(UUID roomId, Instant now);
 }

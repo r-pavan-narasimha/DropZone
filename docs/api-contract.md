@@ -1,31 +1,117 @@
 # REST contract v1
 
-## Implemented in Phase 2
+## Implemented through Phase 4
 
-GET `/api/v1/health` is the only public application endpoint. It requires no session and returns HTTP 200 with `{"status":"UP"}` or HTTP 503 with `{"status":"DOWN"}` when an active health indicator fails. The development application checks MySQL and RabbitMQ through Actuator. No component details, exception messages or management index are exposed. Startup failure can leave the entire endpoint unreachable. Clients must distinguish this from an explicit DOWN response.
+The same-origin base is `/api/v1`. Paths in the tables are relative to it. Requests and responses use UTF-8 JSON. Identifiers are UUID strings, times are UTC instants ending in Z, sizes are integer bytes and sequence numbers are decimal strings. Responses use `Cache-Control: no-store`. Requests to session and room routes take no query parameters. Never send a session identifier, membership ID, role or timestamp to claim access.
 
-All session and room operations below are future contracts. The public health check is exempt from the future cookie and application error-envelope requirements.
+GET `/health` remains public. It returns 200 with `{"status":"UP"}` or 503 with `{"status":"DOWN"}` when an active health indicator fails. Health uses its own response format. It does not expose component details.
 
-Proposed same-origin base `/api/v1`. JSON uses UTF-8 and camelCase. Times are RFC 3339 UTC strings ending in Z, identifiers UUID strings, sizes integer bytes. Sequence numbers are decimal strings on the wire to preserve BIGINT precision. All endpoints return `Cache-Control: no-store`. No client supplies identity, role, storage key or server time.
+## Sessions and request security
 
-## Authentication
+1. POST `/session` with `Content-Type: application/json`, body `{}`, the configured Origin and `X-DropZone-Bootstrap: 1`. The server generates an anonymous session if the cookie is absent or invalid. Repeating with a valid cookie returns the same identity without extending it.
+2. Keep the response's `csrfToken` in memory. Browsers manage the HttpOnly cookie. Send the cookie on all room requests. For POST and DELETE include the exact Origin and `X-CSRF-TOKEN` with the session's token. Never put tokens into URLs. Bootstrap again after a server restart to refresh the CSRF token.
+3. Successful creation or joining refreshes the server session and cookie for 24 hours. The room deadline is independent. Leaving frees only the corresponding room seat. A lost cookie cannot restore previous membership.
+4. The dev profile expects `http://127.0.0.1:5173` and uses `dz-dev` on loopback HTTP. The default secure setting uses `__Host-dz` over HTTPS. Set `DROPZONE_ORIGIN` to the exact trusted HTTPS origin outside development. See [security](security-design.md).
 
-`POST /session` creates or resumes an anonymous session. Require the configured Origin, JSON body `{}` and custom header `X-DropZone-Bootstrap: 1` to prevent cross-origin form submission. Issue the [secure cookie](security-design.md) and return a session-bound CSRF token. Never replace a valid session on bootstrap. All other endpoints require the cookie. All subsequent unsafe methods require the exact Origin and `X-CSRF-TOKEN` header. Creation and joining establish membership. Every room-scoped endpoint requires a live session, active membership and unexpired room, including retries and every page.
+## Implemented endpoints
 
-Successful creation and joining refresh session validity and cookie expiry under the [session policy](security-design.md). The CSRF token remains valid for the same session. Bootstrap again to read the updated sessionExpiresAt.
+| Method and path | Body | Success | Specific failures |
+| --- | --- | --- | --- |
+| POST /session | {} | 201 new or 200 resumed Session | 403 origin or bootstrap header |
+| POST /rooms | Create | 201 Room | 400 lifetime, 503 allocation exhausted |
+| POST /rooms/join | Join | 200 Room, including repeated joins | 404 unavailable, 409 full |
+| GET /rooms/{roomId} | — | 200 Room | 404 or 410 |
+| GET /rooms/{roomId}/participants | — | 200 Participants | 404 or 410 |
+| GET /rooms/{roomId}/membership | — | 200 Member for the current cookie in this room | 404 or 410 |
+| DELETE /rooms/{roomId}/membership | — | 204 no body | 404 after leave, 410 expired |
+| POST /rooms/{roomId}/close | — | 204 no body | 403 other member, 404 nonmember, 410 already expired or closed |
 
-## Endpoints
+The creator holds the first of ten seats. The original active creator membership alone can close a room early. This marks it EXPIRED and writes an expiry event in the same transaction. The original scheduled expiresAt is preserved. Leave permanently ends that membership's authority. Rejoining creates another identity without ownership. Existing rooms without a recorded owner expire on schedule. A code allows an admission attempt only. Membership checks apply to every subsequent room operation.
 
-Paths below are relative to the base. A dash means no body.
+| Schema | Fields |
+| --- | --- |
+| Session | `csrfToken:string, sessionExpiresAt:time, serverTime:time` |
+| Create | `lifetimeMinutes?:integer` from 1 through 1,440. Omit for 60. Explicit null, strings and fractions are invalid. Each successful POST creates a separate room. |
+| Join | `code:string`. Strip surrounding whitespace and require exactly five English letters. Lowercase is accepted. |
+| Member | `membershipId:uuid, displayName:string, joinedAt:time, owner:boolean` |
+| Room | `roomId:uuid, code:string, self:Member, createdAt:time, expiresAt:time, serverTime:time, lastSeq:seq, usedBytes:integer, reservedBytes:integer` |
+| Participants | `items:Member[], snapshotAt:time`. Includes active memberships with unexpired sessions. This is a roster. Live socket presence is deferred. |
+
+Unknown fields and duplicate JSON keys are invalid. Session initialization allows 30 requests per minute per IP. Creation allows 5 per hour per session and 20 per hour per IP. Join attempts including failures allow 5 per minute per session and 20 per minute per IP. Other room operations share 120 per minute per session. These are in-memory token buckets. A 429 response includes Retry-After in seconds.
+
+## Example with two clients
+
+Start the dev backend and Vite as described in the [README](../README.md). This PowerShell example keeps independent cookie jars and passes the returned tokens without printing them. For direct backend testing, change only `$base` to `http://127.0.0.1:18080/api/v1`.
+
+```powershell
+$origin = 'http://127.0.0.1:5173'
+$base = "$origin/api/v1"
+$start = @{ Origin = $origin; 'X-DropZone-Bootstrap' = '1' }
+$a = Invoke-RestMethod "$base/session" -Method Post -Headers $start -ContentType application/json -Body '{}' -SessionVariable owner
+$b = Invoke-RestMethod "$base/session" -Method Post -Headers $start -ContentType application/json -Body '{}' -SessionVariable guest
+$ha = @{ Origin = $origin; 'X-CSRF-TOKEN' = $a.csrfToken }
+$hb = @{ Origin = $origin; 'X-CSRF-TOKEN' = $b.csrfToken }
+$room = Invoke-RestMethod "$base/rooms" -Method Post -WebSession $owner -Headers $ha -ContentType application/json -Body '{"lifetimeMinutes":30}'
+$url = "$base/rooms/$($room.roomId)"
+$invite = @{ code = $room.code.ToLowerInvariant() } | ConvertTo-Json
+Invoke-RestMethod "$base/rooms/join" -Method Post -WebSession $guest -Headers $hb -ContentType application/json -Body $invite
+Invoke-RestMethod $url -WebSession $guest
+Invoke-RestMethod "$url/membership" -WebSession $guest
+Invoke-RestMethod "$url/participants" -WebSession $owner
+Invoke-RestMethod "$url/membership" -Method Delete -WebSession $guest -Headers $hb
+Invoke-RestMethod "$url/close" -Method Post -WebSession $owner -Headers $ha
+```
+
+Illustrative 201 Room response for the creator:
+
+```json
+{
+  "roomId": "378b72da-6a7a-4468-805e-83e87d97d446",
+  "code": "KPDXY",
+  "self": {
+    "membershipId": "7f3d0d70-4e0e-4ed7-a288-d6a609fc561f",
+    "displayName": "Jade Otter 3821",
+    "joinedAt": "2026-12-26T12:00:00.003Z",
+    "owner": true
+  },
+  "createdAt": "2026-12-26T12:00:00Z",
+  "expiresAt": "2026-12-26T12:30:00Z",
+  "serverTime": "2026-12-26T12:00:00.005Z",
+  "lastSeq": "0",
+  "usedBytes": 0,
+  "reservedBytes": 0
+}
+```
+
+## Errors
+
+```json
+{
+  "code": "VALIDATION_FAILED",
+  "message": "Check the submitted fields.",
+  "requestId": "7e1362b0-8242-4468-9360-58be68754490",
+  "fields": [{"field": "lifetimeMinutes", "reason": "OUT_OF_RANGE"}]
+}
+```
+
+Return a stable machine code, safe message, server request UUID and optional fields array. Never echo submitted values. JSON applies to application errors before streaming. Handle proxy transport errors without assuming JSON.
+
+| Status | Meaning |
+| --- | --- |
+| 400 / 405 / 415 | VALIDATION_FAILED / METHOD_NOT_ALLOWED / UNSUPPORTED_MEDIA_TYPE |
+| 401 / 403 | SESSION_REQUIRED for invalid or expired cookie / REQUEST_FORBIDDEN for CSRF, origin or owner permission |
+| 404 | NOT_FOUND for nonmembers, missing resources, unknown or expired invite codes and purged rooms |
+| 409 | ROOM_FULL |
+| 410 | ROOM_EXPIRED only for a verified retained member of an expired or closed room |
+| 429 | RATE_LIMITED with Retry-After in seconds |
+| 500 / 503 | INTERNAL_ERROR / TEMPORARILY_UNAVAILABLE. Retry only safe or explicitly deduplicated requests with backoff. |
+
+## Future contracts only
+
+Message and file endpoints below are not exposed in Phase 4. Planned upload errors also include 411 LENGTH_REQUIRED and 413 FILE_TOO_LARGE.
 
 | Method and path | Request | Success | Specific failures |
 | --- | --- | --- | --- |
-| POST /session | {} | 201 new or 200 resumed Session | 403 origin/header |
-| POST /rooms | Create | 201 Room | 400 lifetime, 503 code allocation exhausted |
-| POST /rooms/join | Join | 200 Room, including repeat join | 404 unavailable, 409 full |
-| GET /rooms/{roomId} | — | 200 Room | 404 or 410 |
-| DELETE /rooms/{roomId}/membership | — | 204 no body | 404 after leave |
-| GET /rooms/{roomId}/participants | — | 200 Participants | 404 or 410 |
 | GET /rooms/{roomId}/messages | History query | 200 History | 400 invalid cursor |
 | GET /rooms/{roomId}/files | File query | 200 FilePage | 400 invalid cursor |
 | POST /rooms/{roomId}/files | Upload | 201 File or 200 completed replay | 409 conflict or quota, 413 size, 415 type |
@@ -33,19 +119,8 @@ Paths below are relative to the base. A dash means no body.
 
 Messages are published only via [STOMP](websocket-contract.md). There is no anonymous room lookup, public download or server-side QR endpoint.
 
-## Wire schemas
-
-Fields are required unless marked ?. Brackets denote arrays. A nullable cursor is present even on the final page.
-
-| Name | Fields and validation |
+| Name | Fields |
 | --- | --- |
-| Session | `csrfToken:string, sessionExpiresAt:time, serverTime:time` |
-| Create | `lifetimeMinutes?:integer` from 1 through 1,440, default 60. A new POST creates a new room. Do not auto-retry uncertain creates. |
-| Join | `code:string`. Trim outer whitespace, require five ASCII letters, uppercase before lookup. |
-| Member | `membershipId:uuid, displayName:string` |
-| Room | `roomId:uuid, code:string, self:Member, createdAt:time, expiresAt:time, serverTime:time, lastSeq:seq, usedBytes:integer, reservedBytes:integer` |
-| Participant | Member fields plus `online:boolean` |
-| Participants | `items:Participant[], snapshotAt:time`. Includes offline members holding seats. |
 | Message | `messageId:uuid, clientMessageId:uuid, roomId:uuid, seq:seq, author:Member, text:string, createdAt:time` |
 | History | `items:Message[], highWaterSeq:seq, hasMore:boolean` |
 | File | `fileId:uuid, roomId:uuid, filename:string, sizeBytes:integer, uploader:Member, createdAt:time` |
@@ -65,26 +140,3 @@ Send `application/octet-stream`, exact Content-Length 1–10,000,000, `Idempoten
 Scope the key to the membership. Same key identifies the original upload. Reject changed filename or length with 409 KEY_CONFLICT. A completed replay returns original metadata without overwriting bytes, even if a same-length body differs. HELD or RELEASING returns 409 UPLOAD_PENDING. RELEASED returns 409 UPLOAD_FAILED and requires a fresh key. On timeout retry with the original key first.
 
 Download only READY objects scoped to this room. Set safe attachment Content-Disposition, octet-stream, length and nosniff. Abort a revoked or failed stream after headers. Clients discard incomplete bodies. No redirects to S3.
-
-## Errors
-
-```json
-{
-  "code": "VALIDATION_FAILED",
-  "message": "Check the submitted fields.",
-  "requestId": "7e1362b0-8242-4468-9360-58be68754490",
-  "fields": [{"field": "lifetimeMinutes", "reason": "OUT_OF_RANGE"}]
-}
-```
-
-Return a stable machine code, safe message, server request UUID and optional fields array. Never echo submitted values. JSON applies to application errors before streaming. Handle proxy transport errors without assuming JSON.
-
-| Status | Meaning |
-| --- | --- |
-| 400 / 411 / 413 / 415 | VALIDATION_FAILED / LENGTH_REQUIRED / FILE_TOO_LARGE / UNSUPPORTED_MEDIA_TYPE |
-| 401 / 403 | SESSION_REQUIRED for invalid or expired cookie / REQUEST_FORBIDDEN for CSRF or origin |
-| 404 | NOT_FOUND for nonmembers, missing resources, unknown or expired invite codes and purged rooms |
-| 409 | ROOM_FULL or file conflicts above |
-| 410 | ROOM_EXPIRED only for a verified retained member of an expired room |
-| 429 | RATE_LIMITED with Retry-After in seconds |
-| 500 / 503 | INTERNAL_ERROR / TEMPORARILY_UNAVAILABLE. Retry only safe or explicitly deduplicated requests with backoff. |

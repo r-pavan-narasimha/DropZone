@@ -1,5 +1,6 @@
 package com.dropzone.session.entity;
 
+import com.dropzone.common.DomainFailure;
 import com.dropzone.common.entity.IdentifiedEntity;
 import jakarta.persistence.*;
 
@@ -27,7 +28,7 @@ public class AnonymousSession extends IdentifiedEntity {
 
     public void requireValid(Instant now) {
         if (now.isBefore(createdAt) || !now.isBefore(expiresAt)) {
-            throw new IllegalStateException("Session unavailable");
+            throw new DomainFailure(DomainFailure.Reason.SESSION);
         }
     }
 

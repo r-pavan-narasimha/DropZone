@@ -21,7 +21,7 @@ Phase 1 defines the target system. Nothing here asserts that an endpoint, safegu
 No changes to the fixed requirements are proposed. The following interpretations need product review before their implementation phases. Technical choices in the linked designs are proposals unless specified in AGENTS.md.
 
 - **Time.** Accept integer lifetimes of 1–1,440 minutes, default 60. Start at creation. No extensions. Use UTC and the half-open interval `createdAt <= now < expiresAt`. No grace period for access.
-- **Seats.** The creator occupies seat one and has no administrator powers. One session occupies at most one seat per room across tabs. A disconnected member keeps the seat until explicit leave, session expiry or room expiry. Closing a tab only affects presence. A lost cookie may strand a seat. Consider a shorter offline lease only if approved.
+- **Seats.** Phase 4 grants one owner privilege. The creator occupies seat one and the original active creator membership can close the room early. This authority ends at leave or session expiry and never transfers to a new membership. One session occupies at most one seat per room across tabs. A disconnected member keeps the seat until explicit leave, session expiry or room expiry. Closing a tab only affects presence. A lost cookie may strand a seat. Consider a shorter offline lease only if approved.
 - **History.** Members see the full room history and shared files, including earlier contributions. Leaving ends access and frees a seat. Rejoining with a valid code creates a new membership. Prior contributions keep their original author attribution until cleanup.
 - **Invites.** Generate uppercase A–Z codes unique across retained rooms. Trim outer whitespace and uppercase ASCII input. Reuse is possible after purge. QR encodes the same invitation in a URL fragment. Anyone holding it can attempt to join.
 - **Content.** Count Unicode code points, including whitespace. Reject malformed Unicode and whitespace-only messages. Accept nonempty files. Count stored files plus outstanding reservations against capacity. No participant file deletion or message editing in this scope.
@@ -33,7 +33,7 @@ No changes to the fixed requirements are proposed. The following interpretations
 2. **Join.** Type a code or scan a QR, confirm joining, then load the assigned name, participants, history and file list. On refusal, offer retry without revealing private room details.
 3. **Converse.** Send text, show pending status until the server confirms persistence, merge live messages with history and show connection loss. Reconnect and fill gaps before marking the view current.
 4. **Exchange.** Select a file, show progress, handle size or capacity rejection and refresh the list on completion. Members download through an authorized application request.
-5. **Exit.** Leave explicitly or wait for expiry. Clear volatile room state, stop transfers and subscriptions, and return to the landing view. Explain that saved copies can remain.
+5. **Exit.** Leave explicitly, wait for expiry or close early as the active creator. Clear volatile room state, stop transfers and subscriptions, and return to the landing view. Explain that saved copies can remain.
 
 ## Non-functional requirements
 

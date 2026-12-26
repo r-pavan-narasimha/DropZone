@@ -47,13 +47,13 @@ Organize by feature: `session`, `room`, `chat`, `presence`, `file`, `cleanup` an
 ```mermaid
 stateDiagram-v2
     [*] --> ACTIVE: Create room and first membership
-    ACTIVE --> EXPIRED: UTC deadline reached
+    ACTIVE --> EXPIRED: UTC deadline or owner closure
     EXPIRED --> CLEANING: Worker claims lease
     CLEANING --> CLEANING: Retry or reclaim stale lease
     CLEANING --> [*]: Objects verified absent and rows purged
 ```
 
-EXPIRED is effective at the deadline even if the stored state still reads ACTIVE. Every protected path checks both state and time. Schedule local revocation of sockets and streams, discard queued content and recheck before emission. The database scan persists EXPIRED and its outbox entry atomically. A restart resumes the scan. Empty rooms keep the original deadline. [Cleanup design](messaging-design.md) covers outages and stale workers.
+The original active creator membership can close early. Its transaction records EXPIRED and the outbox event immediately. EXPIRED is effective at the deadline even if the stored state still reads ACTIVE. Every protected path checks both state and time. Schedule local revocation of sockets and streams, discard queued content and recheck before emission. The database scan persists EXPIRED and its outbox entry atomically. A restart resumes the scan. Empty rooms keep the original deadline. [Cleanup design](messaging-design.md) covers outages and stale workers.
 
 ## Upload lifecycle
 

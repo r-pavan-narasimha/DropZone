@@ -2,11 +2,11 @@
 
 ## Current local setup
 
-Follow the [PowerShell instructions](../README.md). The host-run development profile uses Vite on 127.0.0.1:5173 and Spring Boot on 127.0.0.1:18080 to avoid a local port conflict. The future internal container port remains 8080. Vite proxies the health path only. Compose binds MySQL and RabbitMQ to loopback for this host JVM. The application uses the non-root database user. Flyway applies the [V1 schema](database-design.md) and Hibernate validates it at startup.
+Follow the [PowerShell instructions](../README.md). The host-run development profile uses Vite on 127.0.0.1:5173 and Spring Boot on 127.0.0.1:18080 to avoid a local port conflict. The future internal container port remains 8080. Vite proxies `/api/v1/` so browser requests use the same origin. Compose binds MySQL and RabbitMQ to loopback for this host JVM. The application uses the non-root database user. Flyway applies the [V1 and V2 schema](database-design.md) and Hibernate validates it at startup.
 
 The test profile is limited to test resources. The isolated web tests exclude database and broker auto-configuration. The Maven integration profile uses temporary containers with dynamic credentials. A test-only migration creates a probe table in disposable MySQL and verifies that a repeat migration applies no changes. The application JAR excludes the probe. Flyway 11.20.3 is pinned for MySQL 8.4 compatibility because the Spring Boot default warned about the database version. The CI workflow verifies both builds without AWS access.
 
-Development HTTP is limited to this local health page. The target TLS proxy below is required before secure session flows. No AWS client is constructed in this phase. Local object storage is deferred until file work, so the local endpoint requirement below applies when storage is enabled. No cloud resources have been provisioned. Explicit approval is required before any deployment or charge.
+Development HTTP is loopback only, including the anonymous session and room API. Use the secure cookie default and the target TLS proxy below before any public use. No AWS client is constructed in this phase. Local object storage is deferred until file work, so the local endpoint requirement below applies when storage is enabled. No cloud resources have been provisioned. Explicit approval is required before any deployment or charge.
 
 ## Target local topology
 

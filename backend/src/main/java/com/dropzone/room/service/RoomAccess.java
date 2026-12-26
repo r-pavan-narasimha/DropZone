@@ -1,5 +1,6 @@
 package com.dropzone.room.service;
 
+import com.dropzone.common.DomainFailure;
 import com.dropzone.membership.dto.MemberScope;
 import com.dropzone.membership.entity.Membership;
 import com.dropzone.membership.repository.MembershipRepository;
@@ -33,16 +34,21 @@ public class RoomAccess {
     }
 
     AnonymousSession lockSession(UUID id) {
-        return sessions.lockById(id).orElseThrow();
+        return sessions.lockById(id).orElseThrow(() -> new DomainFailure(DomainFailure.Reason.SESSION));
     }
 
     public LockedMember lockMember(MemberScope scope) {
-        Room room = lockRoom(scope.roomId());
-        AnonymousSession session = lockSession(scope.sessionId());
-        Membership member = memberships.findActive(room.getId(), session.getId()).orElseThrow();
-        if (!member.getId().equals(scope.membershipId())) {
-            throw new IllegalStateException("Stale membership");
+        LockedMember locked = lockCurrent(scope.roomId(), scope.sessionId());
+        if (!locked.member().getId().equals(scope.membershipId())) {
+            throw new DomainFailure(DomainFailure.Reason.MISSING);
         }
+        return locked;
+    }
+
+    public LockedMember lockCurrent(UUID roomId, UUID sessionId) {
+        Room room = lockRoom(roomId);
+        AnonymousSession session = lockSession(sessionId);
+        Membership member = memberships.findActive(room.getId(), session.getId()).orElseThrow();
         LockedMember locked = new LockedMember(room, session, member);
         locked.checkedTime();
         return locked;
@@ -56,8 +62,8 @@ public class RoomAccess {
     public record LockedMember(Room room, AnonymousSession session, Membership member) {
         public Instant checkedTime() {
             Instant time = now();
-            room.requireActive(time);
             session.requireValid(time);
+            room.requireActive(time);
             return time;
         }
     }

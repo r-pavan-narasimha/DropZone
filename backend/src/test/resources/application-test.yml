@@ -1,3 +1,7 @@
+dropzone:
+  origin: http://127.0.0.1:5173
+  secure-cookie: false
+
 spring:
   flyway:
     locations: classpath:db/migration,classpath:db/test-migration
