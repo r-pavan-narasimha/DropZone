@@ -1,0 +1,2947 @@
+{
+  "info": {
+    "name": "DropZone | Phases 1–5 | manual local QA",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Send individually in guide order. Use an isolated QA database and a private local environment. Disable cookie jar on every request. Stop at T02 until expiration. Follow special instructions for P and S06. Do not run the whole collection."
+  },
+  "auth": {
+    "type": "noauth"
+  },
+  "item": [
+    {
+      "name": "H01 Health",
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      },
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": "{{baseUrl}}/health",
+        "description": "Expected 200 Health. No change. "
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.expect([200]).to.include(pm.response.code); });",
+              "const r = pm.response.json();",
+              "pm.test('Healthy', function () { pm.expect(r.status).to.equal('UP'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "H02 Denied health write",
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      },
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": "{{baseUrl}}/health",
+        "description": "Expected 403 Denied. No change. "
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 403', function () { pm.expect([403]).to.include(pm.response.code); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "S01 New owner session",
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      },
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "X-DropZone-Bootstrap",
+            "value": "1",
+            "type": "text"
+          }
+        ],
+        "url": "{{baseUrl}}/session",
+        "description": "Expected 201 Session. Insert session A. ",
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', function () { pm.expect([201]).to.include(pm.response.code); });",
+              "const r = pm.response.json();",
+              "if (pm.response.code === 201) {",
+              "pm.test('Session fields', function () { pm.expect(r).to.include.keys('csrfToken','serverTime','sessionExpiresAt'); });",
+              "const match = (pm.response.headers.get('Set-Cookie') || '').match(/^dz-dev=([^;]+)/);",
+              "if (!match) throw new Error('Missing dev cookie');",
+              "pm.environment.set('cookieA',match[1]);",
+              "pm.environment.set('csrfA',r.csrfToken);",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "S02 Resume A",
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      },
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Cookie",
+            "value": "dz-dev={{cookieA}}",
+            "type": "text"
+          },
+          {
+            "key": "X-DropZone-Bootstrap",
+            "value": "1",
+            "type": "text"
+          }
+        ],
+        "url": "{{baseUrl}}/session",
+        "description": "Expected 200 Session. Same session and deadline. ",
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.expect([200]).to.include(pm.response.code); });",
+              "const r = pm.response.json();",
+              "if (pm.response.code === 200) {",
+              "pm.test('Session fields', function () { pm.expect(r).to.include.keys('csrfToken','serverTime','sessionExpiresAt'); });",
+              "pm.environment.set('csrfA',r.csrfToken);",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "S03 Missing bootstrap header",
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      },
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": "{{baseUrl}}/session",
+        "description": "Expected 403 REQUEST_FORBIDDEN. None. ",
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 403', function () { pm.expect([403]).to.include(pm.response.code); });",
+              "const r = pm.response.json();",
+              "if (pm.response.code >= 400) pm.test('Error contract', function () { pm.expect(r.code).to.equal('REQUEST_FORBIDDEN'); pm.expect(r).to.include.keys('message','requestId'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "S04 New guest session",
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      },
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "X-DropZone-Bootstrap",
+            "value": "1",
+            "type": "text"
+          }
+        ],
+        "url": "{{baseUrl}}/session",
+        "description": "Expected 201 Session. Insert session B. ",
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', function () { pm.expect([201]).to.include(pm.response.code); });",
+              "const r = pm.response.json();",
+              "if (pm.response.code === 201) {",
+              "pm.test('Session fields', function () { pm.expect(r).to.include.keys('csrfToken','serverTime','sessionExpiresAt'); });",
+              "const match = (pm.response.headers.get('Set-Cookie') || '').match(/^dz-dev=([^;]+)/);",
+              "if (!match) throw new Error('Missing dev cookie');",
+              "pm.environment.set('cookieB',match[1]);",
+              "pm.environment.set('csrfB',r.csrfToken);",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "S05 New unrelated session",
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      },
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "X-DropZone-Bootstrap",
+            "value": "1",
+            "type": "text"
+          }
+        ],
+        "url": "{{baseUrl}}/session",
+        "description": "Expected 201 Session. Insert session C. ",
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', function () { pm.expect([201]).to.include(pm.response.code); });",
+              "const r = pm.response.json();",
+              "if (pm.response.code === 201) {",
+              "pm.test('Session fields', function () { pm.expect(r).to.include.keys('csrfToken','serverTime','sessionExpiresAt'); });",
+              "const match = (pm.response.headers.get('Set-Cookie') || '').match(/^dz-dev=([^;]+)/);",
+              "if (!match) throw new Error('Missing dev cookie');",
+              "pm.environment.set('cookieC',match[1]);",
+              "pm.environment.set('csrfC',r.csrfToken);",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "C01 A creates main room",
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      },
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Cookie",
+            "value": "dz-dev={{cookieA}}",
+            "type": "text"
+          },
+          {
+            "key": "X-CSRF-TOKEN",
+            "value": "{{csrfA}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{baseUrl}}/rooms",
+        "description": "Expected 201 Room. 60 min, creator A, one seat. ",
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', function () { pm.expect([201]).to.include(pm.response.code); });",
+              "const r = pm.response.json();",
+              "if ([200,201].includes(pm.response.code)) {",
+              "pm.test('Room contract', function () { pm.expect(r.code).to.match(/^[A-Z]{5}$/); pm.expect(r).to.include.keys('roomId','self','createdAt','expiresAt','serverTime','lastSeq','usedBytes','reservedBytes'); pm.expect(r.self.displayName).to.match(/^[A-Za-z]+ [A-Za-z]+ [1-9][0-9]{3}$/); });",
+              "pm.environment.set('roomId',r.roomId);",
+              "pm.environment.set('code',r.code);",
+              "pm.environment.set('ownerId',r.self.membershipId);",
+              "pm.test('Owner and duration', function () { pm.expect(r.self.owner).to.equal(true); pm.expect(Date.parse(r.expiresAt)-Date.parse(r.createdAt)).to.equal(3600000); });",
+              "pm.environment.set('lowerCode',r.code.toLowerCase());",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "R01 Owner reads main room",
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      },
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Cookie",
+            "value": "dz-dev={{cookieA}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{baseUrl}}/rooms/{{roomId}}",
+        "description": "Expected 200 Room. Read only. "
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.expect([200]).to.include(pm.response.code); });",
+              "const r = pm.response.json();",
+              "if ([200,201].includes(pm.response.code)) {",
+              "pm.test('Room contract', function () { pm.expect(r.code).to.match(/^[A-Z]{5}$/); pm.expect(r).to.include.keys('roomId','self','createdAt','expiresAt','serverTime','lastSeq','usedBytes','reservedBytes'); pm.expect(r.self.displayName).to.match(/^[A-Za-z]+ [A-Za-z]+ [1-9][0-9]{3}$/); });",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "R02 Creator membership",
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      },
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Cookie",
+            "value": "dz-dev={{cookieA}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{baseUrl}}/rooms/{{roomId}}/membership",
+        "description": "Expected 200 Member. Read only, owner true. "
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.expect([200]).to.include(pm.response.code); });",
+              "const r = pm.response.json();",
+              "pm.test('Member identity', function () { pm.expect(r.owner).to.equal(true); pm.expect(r.membershipId).to.equal(pm.environment.get('ownerId')); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "R03 Creator occupies seat one",
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      },
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Cookie",
+            "value": "dz-dev={{cookieA}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{baseUrl}}/rooms/{{roomId}}/participants",
+        "description": "Expected 200 Participants. One member. "
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.expect([200]).to.include(pm.response.code); });",
+              "const r = pm.response.json();",
+              "pm.test('Roster count', function () { pm.expect(r.items.length).to.equal(1); pm.expect(new Set(r.items.map(x=>x.membershipId)).size).to.equal(r.items.length); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "X01 No cookie",
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      },
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "url": "{{baseUrl}}/rooms/{{roomId}}",
+        "description": "Expected 401 SESSION_REQUIRED. None. "
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 401', function () { pm.expect([401]).to.include(pm.response.code); });",
+              "const r = pm.response.json();",
+              "if (pm.response.code >= 400) pm.test('Error contract', function () { pm.expect(r.code).to.equal('SESSION_REQUIRED'); pm.expect(r).to.include.keys('message','requestId'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "X02 Invalid cookie",
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      },
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Cookie",
+            "value": "dz-dev=invalid",
+            "type": "text"
+          }
+        ],
+        "url": "{{baseUrl}}/rooms/{{roomId}}",
+        "description": "Expected 401 SESSION_REQUIRED. None. "
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 401', function () { pm.expect([401]).to.include(pm.response.code); });",
+              "const r = pm.response.json();",
+              "if (pm.response.code >= 400) pm.test('Error contract', function () { pm.expect(r.code).to.equal('SESSION_REQUIRED'); pm.expect(r).to.include.keys('message','requestId'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "X03 Unrelated C reads A room",
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      },
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Cookie",
+            "value": "dz-dev={{cookieC}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{baseUrl}}/rooms/{{roomId}}",
+        "description": "Expected 404 NOT_FOUND. None. "
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 404', function () { pm.expect([404]).to.include(pm.response.code); });",
+              "const r = pm.response.json();",
+              "if (pm.response.code >= 400) pm.test('Error contract', function () { pm.expect(r.code).to.equal('NOT_FOUND'); pm.expect(r).to.include.keys('message','requestId'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "X04 Unrelated roster",
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      },
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Cookie",
+            "value": "dz-dev={{cookieC}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{baseUrl}}/rooms/{{roomId}}/participants",
+        "description": "Expected 404 NOT_FOUND. None. "
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 404', function () { pm.expect([404]).to.include(pm.response.code); });",
+              "const r = pm.response.json();",
+              "if (pm.response.code >= 400) pm.test('Error contract', function () { pm.expect(r.code).to.equal('NOT_FOUND'); pm.expect(r).to.include.keys('message','requestId'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "X05 Unrelated membership",
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      },
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Cookie",
+            "value": "dz-dev={{cookieC}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{baseUrl}}/rooms/{{roomId}}/membership",
+        "description": "Expected 404 NOT_FOUND. None. "
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 404', function () { pm.expect([404]).to.include(pm.response.code); });",
+              "const r = pm.response.json();",
+              "if (pm.response.code >= 400) pm.test('Error contract', function () { pm.expect(r.code).to.equal('NOT_FOUND'); pm.expect(r).to.include.keys('message','requestId'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "X06 Missing CSRF",
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      },
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Cookie",
+            "value": "dz-dev={{cookieA}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{baseUrl}}/rooms",
+        "description": "Expected 403 REQUEST_FORBIDDEN. None. ",
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 403', function () { pm.expect([403]).to.include(pm.response.code); });",
+              "const r = pm.response.json();",
+              "if (pm.response.code >= 400) pm.test('Error contract', function () { pm.expect(r.code).to.equal('REQUEST_FORBIDDEN'); pm.expect(r).to.include.keys('message','requestId'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "X07 Wrong origin",
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      },
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Origin",
+            "value": "http://127.0.0.1:5174",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Cookie",
+            "value": "dz-dev={{cookieA}}",
+            "type": "text"
+          },
+          {
+            "key": "X-CSRF-TOKEN",
+            "value": "{{csrfA}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{baseUrl}}/rooms",
+        "description": "Expected 403 REQUEST_FORBIDDEN. None. ",
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 403', function () { pm.expect([403]).to.include(pm.response.code); });",
+              "const r = pm.response.json();",
+              "if (pm.response.code >= 400) pm.test('Error contract', function () { pm.expect(r.code).to.equal('REQUEST_FORBIDDEN'); pm.expect(r).to.include.keys('message','requestId'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "X08 CSRF from B",
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      },
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Cookie",
+            "value": "dz-dev={{cookieA}}",
+            "type": "text"
+          },
+          {
+            "key": "X-CSRF-TOKEN",
+            "value": "{{csrfB}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{baseUrl}}/rooms",
+        "description": "Expected 403 REQUEST_FORBIDDEN. None. ",
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 403', function () { pm.expect([403]).to.include(pm.response.code); });",
+              "const r = pm.response.json();",
+              "if (pm.response.code >= 400) pm.test('Error contract', function () { pm.expect(r.code).to.equal('REQUEST_FORBIDDEN'); pm.expect(r).to.include.keys('message','requestId'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "X09 Query rejected",
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      },
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Cookie",
+            "value": "dz-dev={{cookieA}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{baseUrl}}/rooms/{{roomId}}?extra=1",
+        "description": "Expected 400 VALIDATION_FAILED. None. "
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', function () { pm.expect([400]).to.include(pm.response.code); });",
+              "const r = pm.response.json();",
+              "if (pm.response.code >= 400) pm.test('Error contract', function () { pm.expect(r.code).to.equal('VALIDATION_FAILED'); pm.expect(r).to.include.keys('message','requestId'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "J01 B joins lowercase",
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      },
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Cookie",
+            "value": "dz-dev={{cookieB}}",
+            "type": "text"
+          },
+          {
+            "key": "X-CSRF-TOKEN",
+            "value": "{{csrfB}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{baseUrl}}/rooms/join",
+        "description": "Expected 200 Room. Second seat B, owner false. ",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"code\":\"{{lowerCode}}\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.expect([200]).to.include(pm.response.code); });",
+              "const r = pm.response.json();",
+              "if ([200,201].includes(pm.response.code)) {",
+              "pm.test('Room contract', function () { pm.expect(r.code).to.match(/^[A-Z]{5}$/); pm.expect(r).to.include.keys('roomId','self','createdAt','expiresAt','serverTime','lastSeq','usedBytes','reservedBytes'); pm.expect(r.self.displayName).to.match(/^[A-Za-z]+ [A-Za-z]+ [1-9][0-9]{3}$/); });",
+              "pm.environment.set('guestId',r.self.membershipId);",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "J02 B rejoins uppercase",
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      },
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Cookie",
+            "value": "dz-dev={{cookieB}}",
+            "type": "text"
+          },
+          {
+            "key": "X-CSRF-TOKEN",
+            "value": "{{csrfB}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{baseUrl}}/rooms/join",
+        "description": "Expected 200 Room. Same B membership, two seats. ",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"code\":\"{{code}}\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.expect([200]).to.include(pm.response.code); });",
+              "const r = pm.response.json();",
+              "if ([200,201].includes(pm.response.code)) {",
+              "pm.test('Room contract', function () { pm.expect(r.code).to.match(/^[A-Z]{5}$/); pm.expect(r).to.include.keys('roomId','self','createdAt','expiresAt','serverTime','lastSeq','usedBytes','reservedBytes'); pm.expect(r.self.displayName).to.match(/^[A-Za-z]+ [A-Za-z]+ [1-9][0-9]{3}$/); });",
+              "pm.test('Membership unchanged', function () { pm.expect(r.self.membershipId).to.equal(pm.environment.get('guestId')); });",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "R04 Guest room info",
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      },
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Cookie",
+            "value": "dz-dev={{cookieB}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{baseUrl}}/rooms/{{roomId}}",
+        "description": "Expected 200 Room. Read only. "
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.expect([200]).to.include(pm.response.code); });",
+              "const r = pm.response.json();",
+              "if ([200,201].includes(pm.response.code)) {",
+              "pm.test('Room contract', function () { pm.expect(r.code).to.match(/^[A-Z]{5}$/); pm.expect(r).to.include.keys('roomId','self','createdAt','expiresAt','serverTime','lastSeq','usedBytes','reservedBytes'); pm.expect(r.self.displayName).to.match(/^[A-Za-z]+ [A-Za-z]+ [1-9][0-9]{3}$/); });",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "R05 Guest membership",
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      },
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Cookie",
+            "value": "dz-dev={{cookieB}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{baseUrl}}/rooms/{{roomId}}/membership",
+        "description": "Expected 200 Member. Read only, owner false. "
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.expect([200]).to.include(pm.response.code); });",
+              "const r = pm.response.json();",
+              "pm.test('Member identity', function () { pm.expect(r.owner).to.equal(false); pm.expect(r.membershipId).to.equal(pm.environment.get('guestId')); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "R06 Two participants",
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      },
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Cookie",
+            "value": "dz-dev={{cookieA}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{baseUrl}}/rooms/{{roomId}}/participants",
+        "description": "Expected 200 Participants. Two distinct names and IDs. "
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.expect([200]).to.include(pm.response.code); });",
+              "const r = pm.response.json();",
+              "pm.test('Roster count', function () { pm.expect(r.items.length).to.equal(2); pm.expect(new Set(r.items.map(x=>x.membershipId)).size).to.equal(r.items.length); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "J03 Invalid characters",
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      },
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Cookie",
+            "value": "dz-dev={{cookieC}}",
+            "type": "text"
+          },
+          {
+            "key": "X-CSRF-TOKEN",
+            "value": "{{csrfC}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{baseUrl}}/rooms/join",
+        "description": "Expected 400 VALIDATION_FAILED. None. ",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"code\":\"A1B2C\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', function () { pm.expect([400]).to.include(pm.response.code); });",
+              "const r = pm.response.json();",
+              "if (pm.response.code >= 400) pm.test('Error contract', function () { pm.expect(r.code).to.equal('VALIDATION_FAILED'); pm.expect(r).to.include.keys('message','requestId'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "J04 Unknown code checked in SQL",
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      },
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Cookie",
+            "value": "dz-dev={{cookieC}}",
+            "type": "text"
+          },
+          {
+            "key": "X-CSRF-TOKEN",
+            "value": "{{csrfC}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{baseUrl}}/rooms/join",
+        "description": "Expected 404 NOT_FOUND. None. ",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"code\":\"{{unknownCode}}\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 404', function () { pm.expect([404]).to.include(pm.response.code); });",
+              "const r = pm.response.json();",
+              "if (pm.response.code >= 400) pm.test('Error contract', function () { pm.expect(r.code).to.equal('NOT_FOUND'); pm.expect(r).to.include.keys('message','requestId'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "C02 C creates separate room",
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      },
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Cookie",
+            "value": "dz-dev={{cookieC}}",
+            "type": "text"
+          },
+          {
+            "key": "X-CSRF-TOKEN",
+            "value": "{{csrfC}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{baseUrl}}/rooms",
+        "description": "Expected 201 Room. 15 min, creator C. ",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"lifetimeMinutes\":15}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', function () { pm.expect([201]).to.include(pm.response.code); });",
+              "const r = pm.response.json();",
+              "if ([200,201].includes(pm.response.code)) {",
+              "pm.test('Room contract', function () { pm.expect(r.code).to.match(/^[A-Z]{5}$/); pm.expect(r).to.include.keys('roomId','self','createdAt','expiresAt','serverTime','lastSeq','usedBytes','reservedBytes'); pm.expect(r.self.displayName).to.match(/^[A-Za-z]+ [A-Za-z]+ [1-9][0-9]{3}$/); });",
+              "pm.environment.set('otherId',r.roomId);",
+              "pm.test('Owner and duration', function () { pm.expect(r.self.owner).to.equal(true); pm.expect(Date.parse(r.expiresAt)-Date.parse(r.createdAt)).to.equal(900000); });",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "X10 A cannot read C room",
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      },
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Cookie",
+            "value": "dz-dev={{cookieA}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{baseUrl}}/rooms/{{otherId}}",
+        "description": "Expected 404 NOT_FOUND. None. "
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 404', function () { pm.expect([404]).to.include(pm.response.code); });",
+              "const r = pm.response.json();",
+              "if (pm.response.code >= 400) pm.test('Error contract', function () { pm.expect(r.code).to.equal('NOT_FOUND'); pm.expect(r).to.include.keys('message','requestId'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "C03 Above maximum",
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      },
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Cookie",
+            "value": "dz-dev={{cookieC}}",
+            "type": "text"
+          },
+          {
+            "key": "X-CSRF-TOKEN",
+            "value": "{{csrfC}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{baseUrl}}/rooms",
+        "description": "Expected 400 VALIDATION_FAILED. None. ",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"lifetimeMinutes\":1441}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', function () { pm.expect([400]).to.include(pm.response.code); });",
+              "const r = pm.response.json();",
+              "if (pm.response.code >= 400) pm.test('Error contract', function () { pm.expect(r.code).to.equal('VALIDATION_FAILED'); pm.expect(r).to.include.keys('message','requestId'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "C04 Zero minutes",
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      },
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Cookie",
+            "value": "dz-dev={{cookieC}}",
+            "type": "text"
+          },
+          {
+            "key": "X-CSRF-TOKEN",
+            "value": "{{csrfC}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{baseUrl}}/rooms",
+        "description": "Expected 400 VALIDATION_FAILED. None. ",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"lifetimeMinutes\":0}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', function () { pm.expect([400]).to.include(pm.response.code); });",
+              "const r = pm.response.json();",
+              "if (pm.response.code >= 400) pm.test('Error contract', function () { pm.expect(r.code).to.equal('VALIDATION_FAILED'); pm.expect(r).to.include.keys('message','requestId'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "C05 Fraction",
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      },
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Cookie",
+            "value": "dz-dev={{cookieC}}",
+            "type": "text"
+          },
+          {
+            "key": "X-CSRF-TOKEN",
+            "value": "{{csrfC}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{baseUrl}}/rooms",
+        "description": "Expected 400 VALIDATION_FAILED. None. ",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"lifetimeMinutes\":1.5}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', function () { pm.expect([400]).to.include(pm.response.code); });",
+              "const r = pm.response.json();",
+              "if (pm.response.code >= 400) pm.test('Error contract', function () { pm.expect(r.code).to.equal('VALIDATION_FAILED'); pm.expect(r).to.include.keys('message','requestId'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "C06 Unexpected property",
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      },
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Cookie",
+            "value": "dz-dev={{cookieC}}",
+            "type": "text"
+          },
+          {
+            "key": "X-CSRF-TOKEN",
+            "value": "{{csrfC}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{baseUrl}}/rooms",
+        "description": "Expected 400 VALIDATION_FAILED. None. ",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"owner\":true}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', function () { pm.expect([400]).to.include(pm.response.code); });",
+              "const r = pm.response.json();",
+              "if (pm.response.code >= 400) pm.test('Error contract', function () { pm.expect(r.code).to.equal('VALIDATION_FAILED'); pm.expect(r).to.include.keys('message','requestId'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "C07 Maximum accepted",
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      },
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Cookie",
+            "value": "dz-dev={{cookieB}}",
+            "type": "text"
+          },
+          {
+            "key": "X-CSRF-TOKEN",
+            "value": "{{csrfB}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{baseUrl}}/rooms",
+        "description": "Expected 201 Room. 24 hours, creator B. ",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"lifetimeMinutes\":1440}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', function () { pm.expect([201]).to.include(pm.response.code); });",
+              "const r = pm.response.json();",
+              "if ([200,201].includes(pm.response.code)) {",
+              "pm.test('Room contract', function () { pm.expect(r.code).to.match(/^[A-Z]{5}$/); pm.expect(r).to.include.keys('roomId','self','createdAt','expiresAt','serverTime','lastSeq','usedBytes','reservedBytes'); pm.expect(r.self.displayName).to.match(/^[A-Za-z]+ [A-Za-z]+ [1-9][0-9]{3}$/); });",
+              "pm.environment.set('maxId',r.roomId);",
+              "pm.test('Owner and duration', function () { pm.expect(r.self.owner).to.equal(true); pm.expect(Date.parse(r.expiresAt)-Date.parse(r.createdAt)).to.equal(86400000); });",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "M01 Guest cannot close",
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      },
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}",
+            "type": "text"
+          },
+          {
+            "key": "Cookie",
+            "value": "dz-dev={{cookieB}}",
+            "type": "text"
+          },
+          {
+            "key": "X-CSRF-TOKEN",
+            "value": "{{csrfB}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{baseUrl}}/rooms/{{roomId}}/close",
+        "description": "Expected 403 REQUEST_FORBIDDEN. None. "
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 403', function () { pm.expect([403]).to.include(pm.response.code); });",
+              "const r = pm.response.json();",
+              "if (pm.response.code >= 400) pm.test('Error contract', function () { pm.expect(r.code).to.equal('REQUEST_FORBIDDEN'); pm.expect(r).to.include.keys('message','requestId'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "M02 Unrelated leave",
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      },
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}",
+            "type": "text"
+          },
+          {
+            "key": "Cookie",
+            "value": "dz-dev={{cookieC}}",
+            "type": "text"
+          },
+          {
+            "key": "X-CSRF-TOKEN",
+            "value": "{{csrfC}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{baseUrl}}/rooms/{{roomId}}/membership",
+        "description": "Expected 404 NOT_FOUND. None. "
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 404', function () { pm.expect([404]).to.include(pm.response.code); });",
+              "const r = pm.response.json();",
+              "if (pm.response.code >= 400) pm.test('Error contract', function () { pm.expect(r.code).to.equal('NOT_FOUND'); pm.expect(r).to.include.keys('message','requestId'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "M03 Guest leaves",
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      },
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}",
+            "type": "text"
+          },
+          {
+            "key": "Cookie",
+            "value": "dz-dev={{cookieB}}",
+            "type": "text"
+          },
+          {
+            "key": "X-CSRF-TOKEN",
+            "value": "{{csrfB}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{baseUrl}}/rooms/{{roomId}}/membership",
+        "description": "Expected 204 Empty. B LEFT with left_at, A remains. "
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 204', function () { pm.expect([204]).to.include(pm.response.code); });",
+              "pm.test('Empty body', function () { pm.expect(pm.response.text()).to.equal(''); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "M04 Repeat leave",
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      },
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}",
+            "type": "text"
+          },
+          {
+            "key": "Cookie",
+            "value": "dz-dev={{cookieB}}",
+            "type": "text"
+          },
+          {
+            "key": "X-CSRF-TOKEN",
+            "value": "{{csrfB}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{baseUrl}}/rooms/{{roomId}}/membership",
+        "description": "Expected 404 NOT_FOUND. None. "
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 404', function () { pm.expect([404]).to.include(pm.response.code); });",
+              "const r = pm.response.json();",
+              "if (pm.response.code >= 400) pm.test('Error contract', function () { pm.expect(r.code).to.equal('NOT_FOUND'); pm.expect(r).to.include.keys('message','requestId'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "M05 Former guest denied",
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      },
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Cookie",
+            "value": "dz-dev={{cookieB}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{baseUrl}}/rooms/{{roomId}}",
+        "description": "Expected 404 NOT_FOUND. None. "
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 404', function () { pm.expect([404]).to.include(pm.response.code); });",
+              "const r = pm.response.json();",
+              "if (pm.response.code >= 400) pm.test('Error contract', function () { pm.expect(r.code).to.equal('NOT_FOUND'); pm.expect(r).to.include.keys('message','requestId'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "M06 Owner closes main room",
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      },
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}",
+            "type": "text"
+          },
+          {
+            "key": "Cookie",
+            "value": "dz-dev={{cookieA}}",
+            "type": "text"
+          },
+          {
+            "key": "X-CSRF-TOKEN",
+            "value": "{{csrfA}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{baseUrl}}/rooms/{{roomId}}/close",
+        "description": "Expected 204 Empty. EXPIRED and one pending event. "
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 204', function () { pm.expect([204]).to.include(pm.response.code); });",
+              "pm.test('Empty body', function () { pm.expect(pm.response.text()).to.equal(''); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "M07 Repeat close",
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      },
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}",
+            "type": "text"
+          },
+          {
+            "key": "Cookie",
+            "value": "dz-dev={{cookieA}}",
+            "type": "text"
+          },
+          {
+            "key": "X-CSRF-TOKEN",
+            "value": "{{csrfA}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{baseUrl}}/rooms/{{roomId}}/close",
+        "description": "Expected 410 ROOM_EXPIRED. No second event. "
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 410', function () { pm.expect([410]).to.include(pm.response.code); });",
+              "const r = pm.response.json();",
+              "if (pm.response.code >= 400) pm.test('Error contract', function () { pm.expect(r.code).to.equal('ROOM_EXPIRED'); pm.expect(r).to.include.keys('message','requestId'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "M08 Closed invitation",
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      },
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Cookie",
+            "value": "dz-dev={{cookieB}}",
+            "type": "text"
+          },
+          {
+            "key": "X-CSRF-TOKEN",
+            "value": "{{csrfB}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{baseUrl}}/rooms/join",
+        "description": "Expected 404 NOT_FOUND. None. ",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"code\":\"{{code}}\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 404', function () { pm.expect([404]).to.include(pm.response.code); });",
+              "const r = pm.response.json();",
+              "if (pm.response.code >= 400) pm.test('Error contract', function () { pm.expect(r.code).to.equal('NOT_FOUND'); pm.expect(r).to.include.keys('message','requestId'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "T01 A creates short room",
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      },
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Cookie",
+            "value": "dz-dev={{cookieA}}",
+            "type": "text"
+          },
+          {
+            "key": "X-CSRF-TOKEN",
+            "value": "{{csrfA}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{baseUrl}}/rooms",
+        "description": "Expected 201 Room. One minute, creator A. ",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"lifetimeMinutes\":1}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', function () { pm.expect([201]).to.include(pm.response.code); });",
+              "const r = pm.response.json();",
+              "if ([200,201].includes(pm.response.code)) {",
+              "pm.test('Room contract', function () { pm.expect(r.code).to.match(/^[A-Z]{5}$/); pm.expect(r).to.include.keys('roomId','self','createdAt','expiresAt','serverTime','lastSeq','usedBytes','reservedBytes'); pm.expect(r.self.displayName).to.match(/^[A-Za-z]+ [A-Za-z]+ [1-9][0-9]{3}$/); });",
+              "pm.environment.set('shortId',r.roomId);",
+              "pm.environment.set('shortCode',r.code);",
+              "pm.test('Owner and duration', function () { pm.expect(r.self.owner).to.equal(true); pm.expect(Date.parse(r.expiresAt)-Date.parse(r.createdAt)).to.equal(60000); });",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "T02 After deadline member read",
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      },
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Cookie",
+            "value": "dz-dev={{cookieA}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{baseUrl}}/rooms/{{shortId}}",
+        "description": "Expected 410 ROOM_EXPIRED. None. Wait until short room expires."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 410', function () { pm.expect([410]).to.include(pm.response.code); });",
+              "const r = pm.response.json();",
+              "if (pm.response.code >= 400) pm.test('Error contract', function () { pm.expect(r.code).to.equal('ROOM_EXPIRED'); pm.expect(r).to.include.keys('message','requestId'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "T03 Expired invitation",
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      },
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Cookie",
+            "value": "dz-dev={{cookieC}}",
+            "type": "text"
+          },
+          {
+            "key": "X-CSRF-TOKEN",
+            "value": "{{csrfC}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{baseUrl}}/rooms/join",
+        "description": "Expected 404 NOT_FOUND. None. ",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"code\":\"{{shortCode}}\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 404', function () { pm.expect([404]).to.include(pm.response.code); });",
+              "const r = pm.response.json();",
+              "if (pm.response.code >= 400) pm.test('Error contract', function () { pm.expect(r.code).to.equal('NOT_FOUND'); pm.expect(r).to.include.keys('message','requestId'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "T04 Expired roster",
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      },
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Cookie",
+            "value": "dz-dev={{cookieA}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{baseUrl}}/rooms/{{shortId}}/participants",
+        "description": "Expected 410 ROOM_EXPIRED. None. "
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 410', function () { pm.expect([410]).to.include(pm.response.code); });",
+              "const r = pm.response.json();",
+              "if (pm.response.code >= 400) pm.test('Error contract', function () { pm.expect(r.code).to.equal('ROOM_EXPIRED'); pm.expect(r).to.include.keys('message','requestId'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "T05 Expired membership",
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      },
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Cookie",
+            "value": "dz-dev={{cookieA}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{baseUrl}}/rooms/{{shortId}}/membership",
+        "description": "Expected 410 ROOM_EXPIRED. None. "
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 410', function () { pm.expect([410]).to.include(pm.response.code); });",
+              "const r = pm.response.json();",
+              "if (pm.response.code >= 400) pm.test('Error contract', function () { pm.expect(r.code).to.equal('ROOM_EXPIRED'); pm.expect(r).to.include.keys('message','requestId'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "T06 Expired leave",
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      },
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}",
+            "type": "text"
+          },
+          {
+            "key": "Cookie",
+            "value": "dz-dev={{cookieA}}",
+            "type": "text"
+          },
+          {
+            "key": "X-CSRF-TOKEN",
+            "value": "{{csrfA}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{baseUrl}}/rooms/{{shortId}}/membership",
+        "description": "Expected 410 ROOM_EXPIRED. None. "
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 410', function () { pm.expect([410]).to.include(pm.response.code); });",
+              "const r = pm.response.json();",
+              "if (pm.response.code >= 400) pm.test('Error contract', function () { pm.expect(r.code).to.equal('ROOM_EXPIRED'); pm.expect(r).to.include.keys('message','requestId'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "P01 A creates capacity room",
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      },
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Cookie",
+            "value": "dz-dev={{cookieA}}",
+            "type": "text"
+          },
+          {
+            "key": "X-CSRF-TOKEN",
+            "value": "{{csrfA}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{baseUrl}}/rooms",
+        "description": "Expected 201 Room. One seat in new room. ",
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', function () { pm.expect([201]).to.include(pm.response.code); });",
+              "const r = pm.response.json();",
+              "if ([200,201].includes(pm.response.code)) {",
+              "pm.test('Room contract', function () { pm.expect(r.code).to.match(/^[A-Z]{5}$/); pm.expect(r).to.include.keys('roomId','self','createdAt','expiresAt','serverTime','lastSeq','usedBytes','reservedBytes'); pm.expect(r.self.displayName).to.match(/^[A-Za-z]+ [A-Za-z]+ [1-9][0-9]{3}$/); });",
+              "pm.environment.set('seatId',r.roomId);",
+              "pm.environment.set('seatCode',r.code);",
+              "pm.environment.set('seatOwnerId',r.self.membershipId);",
+              "pm.test('Owner and duration', function () { pm.expect(r.self.owner).to.equal(true); pm.expect(Date.parse(r.expiresAt)-Date.parse(r.createdAt)).to.equal(3600000); });",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "P02 Fresh seat session",
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      },
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "X-DropZone-Bootstrap",
+            "value": "1",
+            "type": "text"
+          }
+        ],
+        "url": "{{baseUrl}}/session",
+        "description": "Expected 201 Session. Insert independent session. ",
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', function () { pm.expect([201]).to.include(pm.response.code); });",
+              "const r = pm.response.json();",
+              "if (pm.response.code === 201) {",
+              "pm.test('Session fields', function () { pm.expect(r).to.include.keys('csrfToken','serverTime','sessionExpiresAt'); });",
+              "const match = (pm.response.headers.get('Set-Cookie') || '').match(/^dz-dev=([^;]+)/);",
+              "if (!match) throw new Error('Missing dev cookie');",
+              "pm.environment.set('cookieSeat',match[1]);",
+              "pm.environment.set('csrfSeat',r.csrfToken);",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "P03 Fill one seat",
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      },
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Cookie",
+            "value": "dz-dev={{cookieSeat}}",
+            "type": "text"
+          },
+          {
+            "key": "X-CSRF-TOKEN",
+            "value": "{{csrfSeat}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{baseUrl}}/rooms/join",
+        "description": "Expected 200 Room. Add one seat, repeat pair eight times. ",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"code\":\"{{seatCode}}\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.expect([200]).to.include(pm.response.code); });",
+              "const r = pm.response.json();",
+              "if ([200,201].includes(pm.response.code)) {",
+              "pm.test('Room contract', function () { pm.expect(r.code).to.match(/^[A-Z]{5}$/); pm.expect(r).to.include.keys('roomId','self','createdAt','expiresAt','serverTime','lastSeq','usedBytes','reservedBytes'); pm.expect(r.self.displayName).to.match(/^[A-Za-z]+ [A-Za-z]+ [1-9][0-9]{3}$/); });",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "P04 Nine before race",
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      },
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Cookie",
+            "value": "dz-dev={{cookieA}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{baseUrl}}/rooms/{{seatId}}/participants",
+        "description": "Expected 200 Participants. Nine active seats. "
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.expect([200]).to.include(pm.response.code); });",
+              "const r = pm.response.json();",
+              "pm.test('Roster count', function () { pm.expect(r.items.length).to.equal(9); pm.expect(new Set(r.items.map(x=>x.membershipId)).size).to.equal(r.items.length); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "P05 B competes",
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      },
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Cookie",
+            "value": "dz-dev={{cookieB}}",
+            "type": "text"
+          },
+          {
+            "key": "X-CSRF-TOKEN",
+            "value": "{{csrfB}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{baseUrl}}/rooms/join",
+        "description": "Expected 200/409 Room or ROOM_FULL. Only winner adds seat ten. ",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"code\":\"{{seatCode}}\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200/409', function () { pm.expect([200,409]).to.include(pm.response.code); });",
+              "const r = pm.response.json();",
+              "if (pm.response.code >= 400) pm.test('Error contract', function () { pm.expect(r.code).to.equal('ROOM_FULL'); pm.expect(r).to.include.keys('message','requestId'); });",
+              "if ([200,201].includes(pm.response.code)) {",
+              "pm.test('Room contract', function () { pm.expect(r.code).to.match(/^[A-Z]{5}$/); pm.expect(r).to.include.keys('roomId','self','createdAt','expiresAt','serverTime','lastSeq','usedBytes','reservedBytes'); pm.expect(r.self.displayName).to.match(/^[A-Za-z]+ [A-Za-z]+ [1-9][0-9]{3}$/); });",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "P06 C competes",
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      },
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Cookie",
+            "value": "dz-dev={{cookieC}}",
+            "type": "text"
+          },
+          {
+            "key": "X-CSRF-TOKEN",
+            "value": "{{csrfC}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{baseUrl}}/rooms/join",
+        "description": "Expected 200/409 Room or ROOM_FULL. Only winner adds seat ten. ",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"code\":\"{{seatCode}}\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200/409', function () { pm.expect([200,409]).to.include(pm.response.code); });",
+              "const r = pm.response.json();",
+              "if (pm.response.code >= 400) pm.test('Error contract', function () { pm.expect(r.code).to.equal('ROOM_FULL'); pm.expect(r).to.include.keys('message','requestId'); });",
+              "if ([200,201].includes(pm.response.code)) {",
+              "pm.test('Room contract', function () { pm.expect(r.code).to.match(/^[A-Z]{5}$/); pm.expect(r).to.include.keys('roomId','self','createdAt','expiresAt','serverTime','lastSeq','usedBytes','reservedBytes'); pm.expect(r.self.displayName).to.match(/^[A-Za-z]+ [A-Za-z]+ [1-9][0-9]{3}$/); });",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "P07 Capacity audit",
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      },
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Cookie",
+            "value": "dz-dev={{cookieA}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{baseUrl}}/rooms/{{seatId}}/participants",
+        "description": "Expected 200 Participants. Exactly ten. "
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.expect([200]).to.include(pm.response.code); });",
+              "const r = pm.response.json();",
+              "pm.test('Roster count', function () { pm.expect(r.items.length).to.equal(10); pm.expect(new Set(r.items.map(x=>x.membershipId)).size).to.equal(r.items.length); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "P08 Fresh eleventh candidate",
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      },
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "X-DropZone-Bootstrap",
+            "value": "1",
+            "type": "text"
+          }
+        ],
+        "url": "{{baseUrl}}/session",
+        "description": "Expected 201 Session. Insert independent session. ",
+        "body": {
+          "mode": "raw",
+          "raw": "{}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', function () { pm.expect([201]).to.include(pm.response.code); });",
+              "const r = pm.response.json();",
+              "if (pm.response.code === 201) {",
+              "pm.test('Session fields', function () { pm.expect(r).to.include.keys('csrfToken','serverTime','sessionExpiresAt'); });",
+              "const match = (pm.response.headers.get('Set-Cookie') || '').match(/^dz-dev=([^;]+)/);",
+              "if (!match) throw new Error('Missing dev cookie');",
+              "pm.environment.set('cookieSeat',match[1]);",
+              "pm.environment.set('csrfSeat',r.csrfToken);",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "P09 Full room",
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      },
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Cookie",
+            "value": "dz-dev={{cookieSeat}}",
+            "type": "text"
+          },
+          {
+            "key": "X-CSRF-TOKEN",
+            "value": "{{csrfSeat}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{baseUrl}}/rooms/join",
+        "description": "Expected 409 ROOM_FULL. No membership. ",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"code\":\"{{seatCode}}\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 409', function () { pm.expect([409]).to.include(pm.response.code); });",
+              "const r = pm.response.json();",
+              "if (pm.response.code >= 400) pm.test('Error contract', function () { pm.expect(r.code).to.equal('ROOM_FULL'); pm.expect(r).to.include.keys('message','requestId'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "P10 Owner rejoins full room",
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      },
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Origin",
+            "value": "{{origin}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Cookie",
+            "value": "dz-dev={{cookieA}}",
+            "type": "text"
+          },
+          {
+            "key": "X-CSRF-TOKEN",
+            "value": "{{csrfA}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{baseUrl}}/rooms/join",
+        "description": "Expected 200 Room. Same owner and ten seats. ",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"code\":\"{{seatCode}}\"}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.expect([200]).to.include(pm.response.code); });",
+              "const r = pm.response.json();",
+              "if ([200,201].includes(pm.response.code)) {",
+              "pm.test('Room contract', function () { pm.expect(r.code).to.match(/^[A-Z]{5}$/); pm.expect(r).to.include.keys('roomId','self','createdAt','expiresAt','serverTime','lastSeq','usedBytes','reservedBytes'); pm.expect(r.self.displayName).to.match(/^[A-Za-z]+ [A-Za-z]+ [1-9][0-9]{3}$/); });",
+              "pm.test('Membership unchanged', function () { pm.expect(r.self.membershipId).to.equal(pm.environment.get('seatOwnerId')); });",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "S06 Stale session after 24 hours",
+      "protocolProfileBehavior": {
+        "disableCookies": true
+      },
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json",
+            "type": "text"
+          },
+          {
+            "key": "Cookie",
+            "value": "dz-dev={{cookieA}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{baseUrl}}/rooms/{{roomId}}",
+        "description": "Expected 401 SESSION_REQUIRED. None. Wait until A expires."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 401', function () { pm.expect([401]).to.include(pm.response.code); });",
+              "const r = pm.response.json();",
+              "if (pm.response.code >= 400) pm.test('Error contract', function () { pm.expect(r.code).to.equal('SESSION_REQUIRED'); pm.expect(r).to.include.keys('message','requestId'); });"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
