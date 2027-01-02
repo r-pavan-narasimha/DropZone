@@ -2,7 +2,7 @@
 
 **Share now. Disappear later.**
 
-Phase 4 provides [anonymous sessions and room management](docs/api-contract.md) on the [MySQL persistence layer](docs/database-design.md). The browser UI is still the connection-status page. The [two-client PowerShell example](docs/api-contract.md#example-with-two-clients) exercises the backend. Chat, file transfer and cleanup delivery are deferred. See the [architecture](docs/architecture.md), [phase plan](docs/development-plan.md) and [project rules](AGENTS.md).
+Phase 5 adds the React frontend for [anonymous sessions and room management](docs/api-contract.md) on the [MySQL persistence layer](docs/database-design.md). You can create rooms, invite others by code, link or QR, see participants and storage, leave or close rooms. Chat and file transfer are disabled. Automated cleanup delivery is deferred. See the [architecture](docs/architecture.md), [phase plan](docs/development-plan.md) and [project rules](AGENTS.md).
 
 ## Windows prerequisites
 
@@ -51,6 +51,8 @@ Compose runs MySQL 8.4 and RabbitMQ 4.2 with named volumes. Only loopback ports 
 
 ## Start the applications
 
+Spring Boot and the Vite proxy default to port 18080 for the API. If another project uses it, run `$env:SERVER_PORT = '18191'` in **both** terminals before starting the applications. Use the selected port for direct API checks. The browser origin stays the same.
+
 **Terminal 1** — use the JDK 21 terminal above. Start in `backend` so the dev profile can read `../.env`.
 
 ```powershell
@@ -66,7 +68,14 @@ Set-Location D:\DropZone\frontend
 npm.cmd run dev
 ```
 
-Open [the status page](http://127.0.0.1:5173/). Press **Check again** to refresh. Vite proxies `/api/v1/`. Use exactly `http://127.0.0.1:5173` as the local origin for room writes. The health endpoint remains public. Local HTTP cookies are for loopback development only. Outside dev and test, set `DROPZONE_ORIGIN` to the exact trusted HTTPS origin and use TLS.
+Open [DropZone](http://127.0.0.1:5173/) or [the status page](http://127.0.0.1:5173/status). Vite proxies `/api/v1/`. Use exactly `http://127.0.0.1:5173` as the local origin for room writes. The health endpoint remains public. Local HTTP cookies are for loopback development only. Outside dev and test, set `DROPZONE_ORIGIN` to the exact trusted HTTPS origin and use TLS.
+
+### Verify the room UI
+
+1. Create a room with a short custom lifetime. Copy its invitation link. The QR encodes that same URL locally. A loopback URL only works on the hosting computer.
+2. Open the invitation in a separate private browser session. Check that the five letters appear in the form and the fragment disappears from the address. Press **Join room** and refresh. Both windows should show two members within about eight seconds. A direct room URL alone grants no access.
+3. Check the unavailable Chat and Files controls, then leave as the guest. Close the room as its creator. Try the old invitation again. The API deliberately gives the same response for expired and unknown codes.
+4. Create another room for one minute and leave it open. Check the expired page and reload the original room URL to confirm server enforcement.
 
 **Terminal 3** — check direct and proxied results.
 
@@ -109,7 +118,7 @@ docker compose --env-file .env -f infrastructure/compose.yaml up -d --wait --wai
 ## Repository map
 
 - `backend/` contains the Java 21 Spring Boot modular monolith, Maven Wrapper, dev configuration and test-only profile.
-- `frontend/` contains the React and TypeScript status UI, Vite proxy and component tests.
+- `frontend/` contains React and TypeScript pages, shared components, room hooks, Axios services, the Vite proxy and component tests.
 - `infrastructure/` contains local Compose services. `cloud-labs/` is reserved for approved exercises.
 - `scripts/` contains local setup utilities. `docs/` separates the target design from the [current local profile](docs/deployment-design.md).
 - `.github/workflows/verify.yml` defines build and test jobs without cloud credentials or deployment.

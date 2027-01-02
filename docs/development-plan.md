@@ -20,6 +20,10 @@ No change to the mandatory product limits or stack is proposed.
 
 ## Phases and gates
 
+The requested Phase 5 delivers the room UI portion of the original browser plan. React Router serves `/`, `/create`, `/join`, `/rooms/:id`, `/expired`, `/status` and a fallback page. The UI renders invitation links as QR codes locally with qrcode.react. A fragment pre-fills the join form without submitting it. The Axios client uses the anonymous cookie and bootstraps CSRF protection for writes.
+
+On reload the server checks access again. The room view refreshes room details and participants every eight seconds and when the page becomes visible. This shows memberships, including disconnected members. Live presence, chat, transfers and cleanup delivery remain future work. The countdown uses server time and elapsed browser time. The backend enforces the deadline. See the [manual checks](../README.md#verify-the-room-ui).
+
 The requested sequence now has Phase 3 for persistence and Phase 4 for anonymous authentication and room management, including owner closure. The table below preserves the original planning numbers. Its sessions and rooms gate spans the two delivered phases. Automated cleanup, originally proposed as row 4, remains a separate future request.
 
 | Phase | Depends on | Scope | Acceptance gate |
