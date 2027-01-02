@@ -46,11 +46,12 @@ final class SessionFilter extends OncePerRequestFilter {
         String path = request.getRequestURI();
         boolean write = !method.equals("GET") && !method.equals("HEAD");
         boolean bootstrap = method.equals("POST") && path.equals("/api/v1/session");
-        if (write && !origin.equals(singleHeader(request, "Origin"))) {
+        boolean socket = path.equals("/ws");
+        if ((write || socket) && !origin.equals(singleHeader(request, "Origin"))) {
             reject(response, Problem.FORBIDDEN);
             return;
         }
-        if (request.getQueryString() != null || path.contains("%")
+        if (!validQuery(request, path) || (socket && !method.equals("GET")) || path.contains("%")
                 || (path.startsWith("/api/v1/rooms/") && !path.equals("/api/v1/rooms/join")
                 && !ROOM_PATH.matcher(path).matches())) {
             reject(response, Problem.INVALID);
@@ -85,8 +86,13 @@ final class SessionFilter extends OncePerRequestFilter {
                 case "POST /api/v1/rooms/join" -> Action.JOIN;
                 default -> Action.READ;
             };
+            Object principal = sessionId;
+            if (socket) {
+                action = Action.UPGRADE;
+                principal = new SocketIdentity(sessionId, tokens.csrf(token));
+            }
             SecurityContextHolder.getContext().setAuthentication(
-                    UsernamePasswordAuthenticationToken.authenticated(sessionId, null, List.of()));
+                    UsernamePasswordAuthenticationToken.authenticated(principal, null, List.of()));
         }
         int delay = limits.retryAfter(action, request.getRemoteAddr(), sessionId);
         if (delay > 0) {
@@ -95,6 +101,19 @@ final class SessionFilter extends OncePerRequestFilter {
             return;
         }
         chain.doFilter(request, response);
+    }
+
+    private boolean validQuery(HttpServletRequest request, String path) {
+        String query = request.getQueryString();
+        if (query == null) return true;
+        if (!request.getMethod().equals("GET") || !path.matches("/api/v1/rooms/[^/]+/messages")
+                || query.length() > 100) return false;
+        var seen = new java.util.HashSet<String>();
+        for (String pair : query.split("&", -1)) {
+            if (!pair.matches("(afterSeq|throughSeq|limit)=[0-9]{1,19}")
+                    || !seen.add(pair.substring(0, pair.indexOf('=')))) return false;
+        }
+        return true;
     }
 
     private String singleHeader(HttpServletRequest request, String name) {

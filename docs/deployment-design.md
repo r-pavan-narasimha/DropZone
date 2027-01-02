@@ -6,12 +6,12 @@ Follow the [Windows startup instructions](../README.md#start-the-applications). 
 
 | Process | Local endpoint | Current purpose |
 | --- | --- | --- |
-| Vite | http://127.0.0.1:5173 | React development and proxy for `/api/v1/` |
+| Vite | http://127.0.0.1:5173 | React development and proxy for `/api/v1/` and `/ws` |
 | Spring Boot dev | http://127.0.0.1:18080 | REST and public aggregate health. Set SERVER_PORT in both terminals to override the backend port. |
 | MySQL | 127.0.0.1:3306 by default | Application data, UTC and Flyway V1/V2 followed by Hibernate validation |
 | RabbitMQ | 127.0.0.1:5672 by default | Local broker and default Actuator dependency. Room operations do not currently publish work. |
 
-Use the dev profile only on loopback. The current JAR has no packaged React site or /ws handler. Phase 6 will add Vite WebSocket upgrade forwarding to Spring at `/ws` without changing the browser origin. Phase 7 uses a dedicated private filesystem root in development. No local object server, cloud credentials or S3 emulator is required. Keep it separate from the checkout's public assets and persist it across restarts when testing cleanup.
+Use the dev profile only on loopback. The current JAR has no packaged React site. Phase 6 adds Vite WebSocket upgrade forwarding to Spring at `/ws` without changing the browser origin. Phase 7 uses a dedicated private filesystem root in development. No local object server, cloud credentials or S3 emulator is required. Keep it separate from the checkout's public assets and persist it across restarts when testing cleanup.
 
 The test profile is limited to test resources. The isolated web tests exclude database and broker auto-configuration. The Maven integration profile uses temporary containers with dynamic credentials. A test-only migration creates a probe table in disposable MySQL and verifies that a repeat migration applies no changes. The application JAR excludes the probe. Flyway 11.20.3 is pinned for MySQL 8.4 compatibility because the Spring Boot default warned about the database version. The CI workflow verifies both builds without AWS access.
 
@@ -55,7 +55,7 @@ The deployed browser uses one origin. Use relative REST URLs under `/api/v1/` an
 | Unknown UI route | React's wildcard handles client navigation. An unrecognized direct path may return a server 404. Keep an explicit list of supported deep links and update it with App.tsx. |
 | /api/**, /ws and descendants, management or error paths, missing assets, non-navigation requests and writes | Preserve endpoint handling, denials and real error statuses. Never return the SPA shell as an API, upgrade or asset fallback. |
 
-SecurityConfiguration currently permits public GET health and denies other unmatched requests. Preserve RoomApiSecurity and its SessionFilter. Phase 6 must secure the upgrade separately. Phase 9 must explicitly permit intended shell and asset reads and the index forward only. Avoid a blanket permit-all rule or catch-all controller. Check denial of unrelated Actuator endpoints and private paths. Keep uploaded files outside all static locations.
+SecurityConfiguration currently permits public GET health and denies other unmatched requests. Preserve RoomApiSecurity and its SessionFilter. The /ws upgrade now uses the session filter and exact Origin checks. Phase 9 must explicitly permit intended shell and asset reads and the index forward only. Avoid a blanket permit-all rule or catch-all controller. Check denial of unrelated Actuator endpoints and private paths. Keep uploaded files outside all static locations.
 
 Apply request size limits, timeouts, concurrency controls, socket heartbeat handling and security headers directly in the application. Limit raw uploads to 10,000,000 bytes with smaller JSON limits. Count actual streamed bytes, bound buffers and abort revoked streams. Disable caching of protected content. Verify boundary sizes and expiry during transfer over TLS.
 

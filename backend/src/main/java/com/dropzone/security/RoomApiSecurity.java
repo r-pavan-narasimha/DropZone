@@ -24,7 +24,7 @@ public class RoomApiSecurity {
             throw new IllegalArgumentException("An exact DropZone origin is required");
         }
         // This chain replaces servlet-session CSRF with a header bound to the opaque cookie.
-        http.securityMatcher("/api/v1/session", "/api/v1/rooms", "/api/v1/rooms/**")
+        http.securityMatcher("/ws", "/api/v1/session", "/api/v1/rooms", "/api/v1/rooms/**")
                 .sessionManagement(config -> config.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .csrf(config -> config.disable())
                 .requestCache(config -> config.disable())

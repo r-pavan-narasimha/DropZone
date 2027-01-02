@@ -1,3 +1,4 @@
+import type { History } from '../types/chat';
 import axios from 'axios';
 import type {
   Room,
@@ -14,8 +15,8 @@ const client = axios.create({
 });
 let pending: Promise<string> | undefined;
 
-// Coalesce simultaneous bootstrap calls. Keep the CSRF value only for the pending write.
-function bootstrap() {
+// Coalesce simultaneous bootstrap calls. Keep the CSRF value only for the pending operation.
+export function bootstrap() {
   pending ??= client
     .post<Session>('/session', {}, { headers: { 'X-DropZone-Bootstrap': '1' } })
     .then(({ data }) => {
@@ -67,7 +68,23 @@ export const rooms = {
       { signal },
     );
     if (!Array.isArray(data.items)) throw new Error('Invalid roster response');
-    return data.items;
+    const online = new Set(data.onlineMembershipIds);
+    return data.items.map((member) => ({
+      ...member,
+      online: online.has(member.membershipId),
+    }));
+  },
+  async history(
+    id: string,
+    afterSeq: string,
+    throughSeq: string | undefined,
+    signal: AbortSignal,
+  ) {
+    const { data } = await client.get<History>(roomPath(id) + '/messages', {
+      params: { afterSeq, throughSeq, limit: 100 },
+      signal,
+    });
+    return data;
   },
   async membership(id: string, signal: AbortSignal): Promise<Member> {
     return (await client.get<Member>(roomPath(id) + '/membership', { signal }))

@@ -36,6 +36,9 @@ spring:
 # JDBC exception text can include an invitation code or a session digest.
 logging:
   level:
+    # Framework diagnostics can include STOMP payloads and authentication headers.
+    org.springframework.messaging: "OFF"
+    org.springframework.web.socket: "OFF"
     org.hibernate.engine.jdbc.spi.SqlExceptionHelper: "OFF"
 
 management:

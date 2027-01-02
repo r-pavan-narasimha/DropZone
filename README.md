@@ -2,11 +2,11 @@
 
 **Share now. Disappear later.**
 
-Phase 5 adds the React frontend for [anonymous sessions and room management](docs/api-contract.md) on the [MySQL persistence layer](docs/database-design.md). You can create rooms, invite others by code, link or QR, see participants and storage, leave or close rooms. Chat and file transfer are disabled. Automated cleanup delivery is deferred. See the [architecture](docs/architecture.md), [phase plan](docs/development-plan.md) and [project rules](AGENTS.md).
+Phase 5 adds the React frontend for [anonymous sessions and room management](docs/api-contract.md) on the [MySQL persistence layer](docs/database-design.md). You can create rooms, invite others by code, link or QR, see participants and storage, leave or close rooms. Phase 6 adds authenticated STOMP chat, message history, reconnect and online presence. Runtime verification is **PENDING**. See [Phase 6 checks](docs/phase-6-verification.md). File transfers remain disabled. Automated cleanup delivery is deferred. See the [architecture](docs/architecture.md), [phase plan](docs/development-plan.md) and [project rules](AGENTS.md).
 
 ## Architecture and scope
 
-The [architecture](docs/architecture.md) separates the current local setup from the planned release. Follow the startup commands below for the existing application. The local Compose file starts MySQL and RabbitMQ only. Vite and Spring Boot run separately. React currently polls the participant list. Room access ends at the server deadline even before cleanup runs.
+The [architecture](docs/architecture.md) separates the current local setup from the planned release. Follow the startup commands below for the existing application. The local Compose file starts MySQL and RabbitMQ only. Vite and Spring Boot run separately. React refreshes the roster on subscription changes and periodically as a fallback. Room access ends at the server deadline even before cleanup runs.
 
 | Phase | Planned outcome |
 | --- | --- |
@@ -16,7 +16,7 @@ The [architecture](docs/architecture.md) separates the current local setup from 
 | 9 | Essential tests, security checks and a three-container Compose release. Spring Boot serves compiled React, handles deep links and owns the HTTPS origin for REST and WSS. |
 | 10 | [Manual deployment](docs/deployment-design.md) to one EC2 instance with IAM and final documentation, subject to explicit approval |
 
-The release will run just the application, MySQL and RabbitMQ. There is no separate frontend server in that design. The current JAR does not bundle the UI. CloudFormation and additional GitHub Actions automation are optional. Local development needs no AWS credentials. See the [manual QA guide](docs/phase-1-to-5-manual-testing.md) for checks of the implemented scope.
+The release will run just the application, MySQL and RabbitMQ. There is no separate frontend server in that design. The current JAR does not bundle the UI. CloudFormation and additional GitHub Actions automation are optional. Local development needs no AWS credentials. See the [manual QA guide](docs/phase-1-to-5-manual-testing.md) for the historical Phase 1–5 baseline. Use the Phase 6 checks in place of older expectations that messaging is disabled.
 
 ## Windows prerequisites
 
@@ -82,13 +82,13 @@ Set-Location D:\DropZone\frontend
 npm.cmd run dev
 ```
 
-Open [DropZone](http://127.0.0.1:5173/) or [the status page](http://127.0.0.1:5173/status). Vite proxies `/api/v1/`. Use exactly `http://127.0.0.1:5173` as the local origin for room writes. The health endpoint remains public. Local HTTP cookies are for loopback development only. Outside dev and test, set `DROPZONE_ORIGIN` to the exact trusted HTTPS origin and use TLS.
+Open [DropZone](http://127.0.0.1:5173/) or [the status page](http://127.0.0.1:5173/status). Vite proxies `/api/v1/` and WebSocket upgrades at `/ws`. Use exactly `http://127.0.0.1:5173` as the local origin for room writes. The health endpoint remains public. Local HTTP cookies are for loopback development only. Outside dev and test, set `DROPZONE_ORIGIN` to the exact trusted HTTPS origin and use TLS.
 
 ### Verify the room UI
 
 1. Create a room with a short custom lifetime. Copy its invitation link. The QR encodes that same URL locally. A loopback URL only works on the hosting computer.
 2. Open the invitation in a separate private browser session. Check that the five letters appear in the form and the fragment disappears from the address. Press **Join room** and refresh. Both windows should show two members within about eight seconds. A direct room URL alone grants no access.
-3. Check the unavailable Chat and Files controls, then leave as the guest. Close the room as its creator. Try the old invitation again. The API deliberately gives the same response for expired and unknown codes.
+3. Exchange a chat message, refresh to check history, confirm Files remains unavailable, then leave as the guest. Close the room as its creator. Try the old invitation again. The API deliberately gives the same response for expired and unknown codes.
 4. Create another room for one minute and leave it open. Check the expired page and reload the original room URL to confirm server enforcement.
 
 **Terminal 3** — check direct and proxied results.

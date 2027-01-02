@@ -2,6 +2,8 @@ package com.dropzone.room.service;
 
 import com.dropzone.common.DomainFailure;
 import com.dropzone.membership.dto.MemberScope;
+import com.dropzone.membership.dto.MembershipChange;
+import org.springframework.context.ApplicationEventPublisher;
 import com.dropzone.membership.entity.Membership;
 import com.dropzone.membership.repository.MembershipRepository;
 import com.dropzone.messaging.entity.OutboxEvent;
@@ -24,9 +26,11 @@ public class RoomTransactions {
     private final MembershipRepository memberships;
     private final OutboxEventRepository outbox;
     private final RoomAccess access;
+    private final ApplicationEventPublisher events;
 
     public RoomTransactions(RoomRepository rooms, MembershipRepository memberships,
-                            OutboxEventRepository outbox, RoomAccess access) {
+                            OutboxEventRepository outbox, RoomAccess access, ApplicationEventPublisher events) {
+        this.events = events;
         this.rooms = rooms;
         this.memberships = memberships;
         this.outbox = outbox;
@@ -62,6 +66,7 @@ public class RoomTransactions {
                 throw new DomainFailure(DomainFailure.Reason.FULL);
             }
             member = memberships.save(new Membership(room.getId(), session, displayName, now, creator));
+            events.publishEvent(new MembershipChange(room.getId(), member.getId(), displayName, true));
         }
         Instant checked = RoomAccess.now();
         session.requireValid(checked);
@@ -73,6 +78,8 @@ public class RoomTransactions {
     public void leave(MemberScope scope) {
         RoomAccess.LockedMember actor = access.lockMember(scope);
         actor.member().leave(actor.checkedTime());
+        events.publishEvent(new MembershipChange(scope.roomId(), scope.membershipId(),
+                actor.member().getDisplayName(), false));
     }
 
     public boolean recordExpiry(UUID roomId) {

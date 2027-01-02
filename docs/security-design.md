@@ -24,7 +24,7 @@ The custom filter checks Origin and a session-bound HMAC header on room writes. 
 
 ## Planned release routing
 
-Permit read-only access to the compiled shell and public assets. Restrict React Router fallback to the [documented HTML routes](deployment-design.md#https-and-routing). Test unauthenticated room navigation separately from data access. Keep room APIs, WebSocket upgrades, errors, missing assets and private files out of the fallback. Keep the existing room filter scoped to its session and room paths. Authenticate the WebSocket handshake explicitly.
+Permit read-only access to the compiled shell and public assets. Restrict React Router fallback to the [documented HTML routes](deployment-design.md#https-and-routing). Test unauthenticated room navigation separately from data access. Keep room APIs, WebSocket upgrades, errors, missing assets and private files out of the fallback. The session filter also authenticates /ws with the exact Origin and cookie. ChatGuard validates CONNECT and binds a single room membership per socket. Recheck scoped membership before dispatching outbound data.
 
 ## Anonymous sessions
 
@@ -37,7 +37,7 @@ Permit read-only access to the compiled shell and public assets. Restrict React 
 
 Choose five independent uniform A–Z letters with a secure random generator and enforce uniqueness in MySQL. There are only 11,881,376 possible codes. Never use one as a reusable authorization credential. A full-room response can reveal a valid code. Do not provide discovery or search. Generate QR locally for `https://<host>/join#CODE`, read and clear the fragment immediately and require confirmation. Use no third-party analytics.
 
-Bootstrap, creation, join and room read limits are implemented. Room leave and close share the read budget. Socket, chat and transfer limits remain proposals. Single-instance limits use bounded token buckets with the listed refill rate and capacity equal to the listed count. Apply all relevant buckets. Use short-lived in-memory counters and avoid logging raw addresses or guesses.
+Bootstrap, creation, join and room read limits are implemented. Room leave and close share the read budget. Socket and chat limits apply in Phase 6. Transfer limits remain proposals. Single-instance limits use bounded token buckets with the listed refill rate and capacity equal to the listed count. Apply all relevant buckets. Use short-lived in-memory counters and avoid logging raw addresses or guesses.
 
 | Action | Initial limit |
 | --- | --- |

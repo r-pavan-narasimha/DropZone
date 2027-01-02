@@ -14,7 +14,7 @@ public interface MessageRepository extends JpaRepository<Message, UUID> {
 
     @Query("""
             select new com.dropzone.chat.dto.MessageRow(
-                m.id, m.clientMessageId, m.roomId, m.seq, s.id, s.displayName, m.body, m.createdAt)
+                m.id, m.clientMessageId, m.roomId, m.seq, s.id, s.displayName, s.joinedAt, s.creator, m.body, m.createdAt)
             from Message m join m.sender s
             where m.roomId = :roomId and m.seq > :afterSeq and m.seq <= :throughSeq order by m.seq
             """)

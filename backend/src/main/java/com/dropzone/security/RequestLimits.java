@@ -10,7 +10,8 @@ import java.util.function.LongSupplier;
 @Component
 public class RequestLimits {
     public enum Action {
-        BOOTSTRAP(30, 0, 60), CREATE(20, 5, 3600), JOIN(20, 5, 60), READ(0, 120, 60);
+        BOOTSTRAP(30, 0, 60), CREATE(20, 5, 3600), JOIN(20, 5, 60), READ(0, 120, 60),
+        UPGRADE(30, 0, 60), CHAT_MEMBER(10, 0, 10), CHAT_SESSION(0, 60, 60);
 
         final int perAddress;
         final int perSession;

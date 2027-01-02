@@ -3,6 +3,7 @@ export interface Member {
   displayName: string;
   joinedAt: string;
   owner: boolean;
+  online?: boolean;
 }
 export interface Room {
   roomId: string;
@@ -18,6 +19,7 @@ export interface Room {
 export interface Participants {
   items: Member[];
   snapshotAt: string;
+  onlineMembershipIds: string[];
 }
 export interface Session {
   csrfToken: string;

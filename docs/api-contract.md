@@ -1,8 +1,8 @@
 # REST contract v1
 
-## Implemented through Phase 4
+## Implemented through Phase 6
 
-The same-origin base is `/api/v1`. Paths in the tables are relative to it. Requests and responses use UTF-8 JSON. Identifiers are UUID strings, times are UTC instants ending in Z, sizes are integer bytes and sequence numbers are decimal strings. Responses use `Cache-Control: no-store`. Requests to session and room routes take no query parameters. Never send a session identifier, membership ID, role or timestamp to claim access.
+The same-origin base is `/api/v1`. Paths in the tables are relative to it. Requests and responses use UTF-8 JSON. Identifiers are UUID strings, times are UTC instants ending in Z, sizes are integer bytes and sequence numbers are decimal strings. Responses use `Cache-Control: no-store`. Only the message history GET accepts the pagination parameters below. Never send a session identifier, membership ID, role or timestamp to claim access.
 
 GET `/health` remains public. It returns 200 with `{"status":"UP"}` or 503 with `{"status":"DOWN"}` when an active health indicator fails. Health uses its own response format. It does not expose component details.
 
@@ -21,6 +21,7 @@ GET `/health` remains public. It returns 200 with `{"status":"UP"}` or 503 with 
 | POST /rooms | Create | 201 Room | 400 lifetime, 503 allocation exhausted |
 | POST /rooms/join | Join | 200 Room, including repeated joins | 404 unavailable, 409 full |
 | GET /rooms/{roomId} | — | 200 Room | 404 or 410 |
+| GET /rooms/{roomId}/messages | — | 200 History | 400 invalid page, 401 missing session, 404 missing membership, 410 expired |
 | GET /rooms/{roomId}/participants | — | 200 Participants | 404 or 410 |
 | GET /rooms/{roomId}/membership | — | 200 Member for the current cookie in this room | 404 or 410 |
 | DELETE /rooms/{roomId}/membership | — | 204 no body | 404 after leave, 410 expired |
@@ -35,7 +36,7 @@ The creator holds the first of ten seats. The original active creator membership
 | Join | `code:string`. Strip surrounding whitespace and require exactly five English letters. Lowercase is accepted. |
 | Member | `membershipId:uuid, displayName:string, joinedAt:time, owner:boolean` |
 | Room | `roomId:uuid, code:string, self:Member, createdAt:time, expiresAt:time, serverTime:time, lastSeq:seq, usedBytes:integer, reservedBytes:integer` |
-| Participants | `items:Member[], snapshotAt:time`. Includes active memberships with unexpired sessions. This is a roster. Live socket presence is deferred. |
+| Participants | `items:Member[], snapshotAt:time, onlineMembershipIds:uuid[]`. The online subset has a live room subscription. Offline seats remain members. |
 
 Unknown fields and duplicate JSON keys are invalid. Session initialization allows 30 requests per minute per IP. Creation allows 5 per hour per session and 20 per hour per IP. Join attempts including failures allow 5 per minute per session and 20 per minute per IP. Other room operations share 120 per minute per session. These are in-memory token buckets. A 429 response includes Retry-After in seconds.
 
@@ -106,13 +107,12 @@ Return a stable machine code, safe message, server request UUID and optional fie
 | 429 | RATE_LIMITED with Retry-After in seconds |
 | 500 / 503 | INTERNAL_ERROR / TEMPORARILY_UNAVAILABLE. Retry only safe or explicitly deduplicated requests with backoff. |
 
-## Future contracts only
+## Phase 6 history and future Phase 7 files
 
-The current Phase 5 application exposes none of these endpoints. Phase 6 adds history and Phase 7 adds files. SessionFilter currently rejects every query string on room routes. Allow only the listed pagination parameters on the corresponding new GET routes when implemented. Keep existing routes strict and validate names, duplicates, bounds and scope. Planned upload errors also include 411 LENGTH_REQUIRED and 413 FILE_TOO_LARGE.
+Send messages via STOMP and read history with the same session cookie as other protected GETs. Example request for the first page is `GET /api/v1/rooms/{roomId}/messages?afterSeq=0&limit=50`. All sequences are strings in JSON. Resume after the last contiguous sequence. History retains the original author even after leave. The following file endpoints and transfer errors 411 and 413 are proposals only.
 
 | Method and path | Request | Success | Specific failures |
 | --- | --- | --- | --- |
-| GET /rooms/{roomId}/messages | History query | 200 History | 400 invalid cursor |
 | GET /rooms/{roomId}/files | File query | 200 FilePage | 400 invalid cursor |
 | POST /rooms/{roomId}/files | Upload | 201 File or 200 completed replay | 409 conflict or quota, 413 size, 415 type |
 | GET /rooms/{roomId}/files/{fileId}/content | — | 200 binary attachment | 404 unavailable, 503 storage failure before headers |

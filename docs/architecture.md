@@ -1,10 +1,10 @@
 # Target architecture
 
-[Requirements and assumptions](requirements.md) define the policies. The target is a single Spring Boot modular monolith. Phases 1–5 provide REST, the room UI and persistence. The diagrams include planned Phase 6–10 capabilities. See the [roadmap](development-plan.md) for delivery boundaries. A single instance keeps presence, rate limits and the simple STOMP broker in memory. Restart loses those transient states. MySQL retains committed history and work. Adding replicas would require revisiting those assumptions.
+[Requirements and assumptions](requirements.md) define the policies. The target is a single Spring Boot modular monolith. Phases 1–5 provide REST, the room UI and persistence. Phase 6 adds chat and presence. The diagrams also include planned Phase 7–10 capabilities. See the [roadmap](development-plan.md) for delivery boundaries. A single instance keeps presence, rate limits and the simple STOMP broker in memory. Restart loses those transient states. MySQL retains committed history and work. Adding replicas would require revisiting those assumptions.
 
 ## Runtime boundaries
 
-During development the browser uses Vite on loopback. Vite proxies REST to Spring Boot and will proxy WebSocket upgrades in Phase 6. Phase 7 will store bytes in a private directory outside the web root. The following diagram shows the release target.
+During development the browser uses Vite on loopback. Vite proxies REST to Spring Boot and forwards WebSocket upgrades under `/ws`. Phase 7 will store bytes in a private directory outside the web root. The following diagram shows the release target.
 
 ```mermaid
 flowchart LR

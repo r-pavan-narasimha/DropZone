@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { rooms, explain, statusOf } from '../services/rooms';
 import type { Room, Member } from '../types/rooms';
 import { remainingSeconds } from '../utils/room';
@@ -11,6 +11,8 @@ type View =
 export function useRoom(id: string) {
   const [view, setView] = useState<View>({ kind: 'loading' });
   const [attempt, setAttempt] = useState(0);
+  const refreshRef = useRef<() => void>(() => undefined);
+  const refresh = useCallback(() => refreshRef.current(), []);
   function reload() {
     setView({ kind: 'loading' });
     setAttempt((n) => n + 1);
@@ -22,10 +24,21 @@ export function useRoom(id: string) {
     let tick: number | undefined;
     let busy = false;
     let ended = false;
+    let refreshTimer: number | undefined;
+    let retryRequested = false;
+    refreshRef.current = () => {
+      if (ended || signal.aborted || refreshTimer !== undefined) return;
+      refreshTimer = window.setTimeout(() => {
+        refreshTimer = undefined;
+        if (busy) retryRequested = true;
+        else void sync();
+      }, 500);
+    };
     function finish(next: View) {
       ended = true;
       window.clearTimeout(timer);
       window.clearInterval(tick);
+      window.clearTimeout(refreshTimer);
       controller.abort();
       setView(next);
     }
@@ -70,9 +83,16 @@ export function useRoom(id: string) {
         if (status === 410) finish({ kind: 'expired' });
         else if (status === 401 || status === 403 || status === 404)
           finish({ kind: 'denied' });
-        else finish({ kind: 'failed', message: explain(error, 'room') });
+        else if (tick !== undefined) {
+          // Keep the countdown and reconnecting chat mounted during transient outages.
+          timer = window.setTimeout(sync, 8000);
+        } else finish({ kind: 'failed', message: explain(error, 'room') });
       } finally {
         busy = false;
+        if (retryRequested && !signal.aborted) {
+          retryRequested = false;
+          refreshRef.current();
+        }
       }
     }
     function visible() {
@@ -89,5 +109,5 @@ export function useRoom(id: string) {
       window.removeEventListener('pageshow', visible);
     };
   }, [id, attempt]);
-  return { view, reload };
+  return { view, reload, refresh };
 }

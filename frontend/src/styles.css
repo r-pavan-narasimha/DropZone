@@ -569,18 +569,71 @@ dialog::backdrop {
   margin-top: 8px;
   max-width: 370px;
 }
-.composer {
-  position: relative;
+.chat-panel:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+.chat-status,
+.chat-log header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: center;
+  justify-content: space-between;
   color: var(--soft);
+  font-size: 0.8rem;
+  font-weight: 600;
 }
-.composer svg {
-  position: absolute;
-  right: 15px;
-  top: 16px;
+.chat-status {
+  padding: 14px 0;
 }
-.composer input {
-  font-size: 14px;
+.chat-status span:first-child {
+  color: var(--accent);
+}
+.chat-log {
+  flex: 1 0 300px;
+  max-height: min(55vh, 560px);
+  overflow-y: auto;
+  margin-bottom: 16px;
+  padding-right: 6px;
+}
+.chat-log article {
+  max-width: 88%;
+  width: fit-content;
+  margin-bottom: 14px;
+}
+.chat-log article.mine {
+  margin-left: auto;
+}
+.chat-log p[dir] {
+  margin-top: 4px;
+  padding: 10px 14px;
+  font-size: 0.94rem;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.chat-log .mine p {
   background: var(--pale);
+  border-color: transparent;
+}
+.chat-panel textarea {
+  min-width: 0;
+  flex: 1;
+  max-height: 160px;
+  resize: vertical;
+  padding: 10px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--panel);
+  color: var(--ink);
+}
+.chat-panel .btn {
+  min-width: 0;
+  padding: 0 16px;
 }
 .storage {
   font-size: 13px;

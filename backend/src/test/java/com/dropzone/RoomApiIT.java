@@ -311,4 +311,123 @@ class RoomApiIT {
             client.join("ZEBRA", 404);
         }
     }
+
+    @Test
+    void committedMessagesReachPeersAndRecoverOnceBySequence() throws Exception {
+        try (Browser owner = new Browser(); Browser peer = new Browser()) {
+            owner.bootstrap(201);
+            peer.bootstrap(201);
+            var created = owner.check(201, "POST", "/rooms", "{}");
+            String id = created.path("roomId").asText();
+            String path = "/rooms/" + id;
+            String history = path + "/messages";
+            peer.check(404, "GET", history, null);
+            peer.join(created.get("code").asText(), 200);
+            try (var a = new ChatWire(owner.http, port, mapper, owner.csrf);
+                 var b = new ChatWire(peer.http, port, mapper, peer.csrf)) {
+                a.connected();
+                b.connected();
+                a.subscribe(id);
+                b.subscribe(id);
+                org.awaitility.Awaitility.await().atMost(Duration.ofSeconds(8)).until(() ->
+                        owner.check(200, "GET", path + "/participants", null)
+                                .get("onlineMembershipIds").size() == 2);
+
+                String key = UUID.randomUUID().toString();
+                String text = "🙂".repeat(2000);
+                a.send(id, key, text);
+                var accepted = a.event("MESSAGE_ACCEPTED");
+                var delivered = b.event("MESSAGE_CREATED");
+                assertThat(delivered.path("messageId")).isEqualTo(accepted.path("messageId"));
+                assertThat(delivered.at("/author/membershipId")).isEqualTo(created.at("/self/membershipId"));
+                assertThat(delivered.path("text").asText()).isEqualTo(text);
+                assertThat(peer.check(200, "GET", history, null).at("/items/0")).isEqualTo(delivered);
+
+                a.send(id, key, text);
+                assertThat(a.event("MESSAGE_ACCEPTED")).isEqualTo(accepted);
+                a.send(id, key, "different");
+                assertThat(a.event("MESSAGE_REJECTED").path("code").asText()).isEqualTo("KEY_CONFLICT");
+                for (String invalid : new String[]{"  ", text + "x"}) {
+                    a.send(id, UUID.randomUUID().toString(), invalid);
+                    assertThat(a.event("MESSAGE_REJECTED").path("code").asText()).isEqualTo("VALIDATION_FAILED");
+                }
+                a.send(id, UUID.randomUUID().toString(), "second");
+                assertThat(a.event("MESSAGE_ACCEPTED").path("seq").asText()).isEqualTo("2");
+                var first = peer.check(200, "GET", history + "?afterSeq=0&limit=1", null);
+                assertThat(first.path("hasMore").asBoolean()).isTrue();
+                assertThat(first.path("highWaterSeq").asText()).isEqualTo("2");
+                var next = peer.check(200, "GET", history + "?afterSeq=1&throughSeq=2", null);
+                assertThat(next.path("items").size()).isOne();
+                assertThat(next.at("/items/0/text").asText()).isEqualTo("second");
+                for (String query : new String[]{"limit=101", "limit=1&limit=2", "afterSeq=3", "extra=0"}) {
+                    peer.check(400, "GET", history + "?" + query, null);
+                }
+                peer.check(204, "DELETE", path + "/membership", null);
+                peer.check(404, "GET", history, null);
+                b.send(id, UUID.randomUUID().toString(), "late");
+                b.refused();
+                assertThat(owner.check(200, "GET", history, null).path("items").size()).isEqualTo(2);
+            }
+        }
+    }
+
+    @Test
+    void upgradeRequiresAValidCookieAndExactOrigin() throws Exception {
+        try (Browser browser = new Browser()) {
+            URI url = URI.create("ws://127.0.0.1:" + port + "/ws");
+            for (int status : new int[]{401, 403}) {
+                if (status == 403) browser.bootstrap(201);
+                var response = browser.http.newWebSocketBuilder()
+                        .header("Origin", status == 401 ? ORIGIN : "https://untrusted.invalid")
+                        .buildAsync(url, new java.net.http.WebSocket.Listener() {});
+                try {
+                    response.get(10, TimeUnit.SECONDS).abort();
+                    throw new AssertionError("Invalid upgrade was allowed");
+                } catch (java.util.concurrent.ExecutionException ex) {
+                    var failure = (java.net.http.WebSocketHandshakeException) ex.getCause();
+                    assertThat(failure.getResponse().statusCode()).isEqualTo(status);
+                }
+            }
+        }
+    }
+
+    @Test
+    void websocketRejectsForgedCsrfForeignSubscriptionCrossRoomSendAndExpiry() throws Exception {
+        try (Browser a = new Browser(); Browser b = new Browser()) {
+            a.bootstrap(201);
+            b.bootstrap(201);
+            String room = a.check(201, "POST", "/rooms", "{}").get("roomId").asText();
+            String other = b.check(201, "POST", "/rooms", "{}").get("roomId").asText();
+            try (var forged = new ChatWire(b.http, port, mapper, a.csrf)) {
+                forged.refused();
+            }
+            try (var foreign = new ChatWire(b.http, port, mapper, b.csrf)) {
+                foreign.connected();
+                foreign.subscribe(room);
+                foreign.refused();
+            }
+            try (var sender = new ChatWire(b.http, port, mapper, b.csrf)) {
+                sender.connected();
+                sender.subscribe(other);
+                sender.send(room, UUID.randomUUID().toString(), "unauthorized");
+                sender.refused();
+            }
+            String path = "/rooms/" + room;
+            assertThat(a.check(200, "GET", path + "/messages", null).path("items").size()).isZero();
+            try (var owner = new ChatWire(a.http, port, mapper, a.csrf)) {
+                owner.connected();
+                owner.subscribe(room);
+                org.awaitility.Awaitility.await().atMost(Duration.ofSeconds(8)).until(() ->
+                        a.check(200, "GET", path + "/participants", null)
+                                .get("onlineMembershipIds").size() == 1);
+                sql.update("""
+                        UPDATE rooms SET created_at=UTC_TIMESTAMP(6) - INTERVAL 1 MINUTE,
+                        expires_at=UTC_TIMESTAMP(6) WHERE id=UUID_TO_BIN(?)
+                        """, room);
+                a.check(410, "GET", path + "/messages", null);
+                owner.send(room, UUID.randomUUID().toString(), "after deadline");
+                owner.refused();
+            }
+        }
+    }
 }

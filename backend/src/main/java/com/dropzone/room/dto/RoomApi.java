@@ -35,7 +35,7 @@ public final class RoomApi {
 
     public record Member(UUID membershipId, String displayName, Instant joinedAt, boolean owner) {}
 
-    public record Participants(List<Member> items, Instant snapshotAt) {}
+    public record Participants(List<Member> items, Instant snapshotAt, List<UUID> onlineMembershipIds) {}
 
     public record RoomView(UUID roomId, String code, Member self, Instant createdAt, Instant expiresAt,
                            Instant serverTime, String lastSeq, long usedBytes, long reservedBytes) {}

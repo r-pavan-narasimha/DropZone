@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
+import { ChatPanel } from '../components/ChatPanel';
 import { Dialog } from '../components/Shell';
 import { Icon } from '../components/Icon';
 import { useRoom } from '../hooks/useRoom';
@@ -83,6 +84,9 @@ function Roster({ members, self }: { members: Member[]; self: Member }) {
             <span>
               {member.displayName}
               {self.membershipId === member.membershipId ? ' (you)' : ''}
+              <small className="block note">
+                {member.online ? 'Online' : 'Offline'}
+              </small>
             </span>
             {member.owner && <span className="owner">Owner</span>}
           </li>
@@ -91,7 +95,7 @@ function Roster({ members, self }: { members: Member[]; self: Member }) {
     </section>
   );
 }
-function Tools({ room }: { room: Room }) {
+function Tools({ room, refresh }: { room: Room; refresh: () => void }) {
   const [files, setFiles] = useState(false);
   const bytes = room.usedBytes + room.reservedBytes;
   return (
@@ -106,31 +110,27 @@ function Tools({ room }: { room: Room }) {
           Files
         </button>
       </div>
-      <div className="tools-body" aria-live="polite">
-        <div className="tile">
-          <Icon name={files ? 'files' : 'chat'} size={30} />
-        </div>
-        <h2>{files ? 'File sharing' : 'Chat'} is unavailable</h2>
-        <p>
-          {files
-            ? 'Uploads and downloads aren’t enabled yet.'
-            : 'Messaging isn’t enabled yet. You can still invite people and see who has joined.'}
-        </p>
-      </div>
-      {files ? (
-        <button disabled className="btn secondary">
-          <Icon name="files" />
-          Upload unavailable
-        </button>
-      ) : (
-        <div className="composer">
-          <input
-            aria-label="Message"
-            disabled
-            placeholder="Messaging unavailable"
-          />
-          <Icon name="lock" size={18} />
-        </div>
+      <ChatPanel
+        key={room.self.membershipId}
+        roomId={room.roomId}
+        membershipId={room.self.membershipId}
+        refresh={refresh}
+        hidden={files}
+      />
+      {files && (
+        <>
+          <div className="tools-body">
+            <div className="tile">
+              <Icon name="files" size={30} />
+            </div>
+            <h2>File sharing is unavailable</h2>
+            <p>Uploads and downloads aren’t enabled yet.</p>
+          </div>
+          <button disabled className="btn secondary">
+            <Icon name="files" />
+            Upload unavailable
+          </button>
+        </>
       )}
       <div className="storage">
         <div className="flex justify-between gap-2 flex-wrap">
@@ -151,7 +151,7 @@ function Tools({ room }: { room: Room }) {
 }
 function ActiveRoom({ id }: { id: string }) {
   const navigate = useNavigate();
-  const { view, reload } = useRoom(id);
+  const { view, reload, refresh } = useRoom(id);
   const [action, setAction] = useState<ExitAction>();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
@@ -227,7 +227,7 @@ function ActiveRoom({ id }: { id: string }) {
       <div className="room-grid">
         <Invite code={room.code} />
         <Roster members={members} self={room.self} />
-        <Tools room={room} />
+        <Tools room={room} refresh={refresh} />
       </div>
       {action && (
         <Dialog

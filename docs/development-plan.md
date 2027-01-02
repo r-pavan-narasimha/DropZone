@@ -16,6 +16,8 @@ The room UI polls approximately every eight seconds and on visibility changes. P
 
 ## Phases and gates
 
+Phase 6 code and test cases have been added. [Runtime verification](phase-6-verification.md) is PENDING. File sharing, cleanup workers and release packaging remain deferred.
+
 | Phase | Depends on | Deliverable | Acceptance gate |
 | --- | --- | --- | --- |
 | 6. WebSocket and real-time communication | 1–5 | [STOMP contract](websocket-contract.md), authenticated upgrade and CONNECT, Vite socket proxy, Spring simple broker, persisted chat, [history API](api-contract.md), multi-tab presence, reconnect and React chat | R4–R5. Test 2,000 and 2,001 Unicode code points, duplicate sends, sequence gaps, restart, blocked subscriptions, leave and expiry during queued delivery. No RabbitMQ dependency for chat delivery. |
@@ -31,7 +33,7 @@ The room UI polls approximately every eight seconds and on visibility changes. P
 | Build and test tooling | Retain Maven, Hibernate, Jakarta Validation, Actuator, JUnit, Mockito, Testcontainers, React Router, Axios, QR and frontend testing tools. These support working flows or regression checks. |
 | Future-facing dependencies | Keep the WebSocket starter, STOMP.js, Spring AMQP and AWS SDK v2 S3. They have named Phase 6–8 uses. AMQP already affects health and integration coverage. Use Spring Task Scheduling in the existing application. No separate scheduling platform is needed. |
 | Transactions and data | Preserve RoomAccess, RoomTransactions, MessageTransactions, UploadTransactions, the event_outbox table, references and tests. Retain V1 and V2 unchanged. Future schema changes require forward migrations. A simpler relay does not remove transactional writes. |
-| Security and routes | The current fallback security chain denies unmatched requests. A dedicated authenticated upgrade and narrowly permitted release shell are future changes. The Vite proxy currently covers REST only. |
+| Security and routes | The current fallback security chain denies unmatched requests. The authenticated /ws upgrade shares the room session filter. Vite forwards REST and WebSocket traffic. The release shell still needs narrow security rules. |
 | Optional infrastructure | No reverse-proxy package, object-storage emulator, managed database, managed broker or separate worker is needed. Omit their planned provisioning. No existing runtime dependency was identified as safe to remove solely because of this revision. |
 | Delivery automation | Keep .github/workflows/verify.yml. It currently runs checks on pushes and pull requests. Deployment remains manual and independent of hosted CI. CloudFormation and additional GitHub Actions automation are optional future enhancements. |
 
