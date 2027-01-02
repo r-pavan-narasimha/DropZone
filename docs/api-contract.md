@@ -94,7 +94,7 @@ Illustrative 201 Room response for the creator:
 }
 ```
 
-Return a stable machine code, safe message, server request UUID and optional fields array. Never echo submitted values. JSON applies to application errors before streaming. Handle proxy transport errors without assuming JSON.
+Return a stable machine code, safe message, server request UUID and optional fields array. Never echo submitted values. JSON applies to application errors before streaming. Handle transport errors without assuming JSON.
 
 | Status | Meaning |
 | --- | --- |
@@ -108,7 +108,7 @@ Return a stable machine code, safe message, server request UUID and optional fie
 
 ## Future contracts only
 
-Message and file endpoints below are not exposed in Phase 4. Planned upload errors also include 411 LENGTH_REQUIRED and 413 FILE_TOO_LARGE.
+The current Phase 5 application exposes none of these endpoints. Phase 6 adds history and Phase 7 adds files. SessionFilter currently rejects every query string on room routes. Allow only the listed pagination parameters on the corresponding new GET routes when implemented. Keep existing routes strict and validate names, duplicates, bounds and scope. Planned upload errors also include 411 LENGTH_REQUIRED and 413 FILE_TOO_LARGE.
 
 | Method and path | Request | Success | Specific failures |
 | --- | --- | --- | --- |
@@ -134,6 +134,8 @@ Use strict JSON types, reject unknown request fields, malformed IDs and duplicat
 - Files accept the same limit bounds and an optional opaque `cursor` encoding room ID and the last creation time and ID. Validate shape and room binding. Order newest first by (createdAt,id), continue strictly below that tuple. Refresh from page one for new files. Cursors never grant access.
 
 ## File transfer
+
+Phase 7 will use one Spring Boot API for both private local filesystem storage in development and private S3 storage in deployment. The browser sends and receives bytes through the same origin. Never expose a local path, object key, storage credentials or presigned URL.
 
 Send `application/octet-stream`, exact Content-Length 1–10,000,000, `Idempotency-Key` UUID and `X-File-Name` percent-encoded UTF-8. Use a sized browser Blob so the browser sets length. Reject missing length (411), unsupported encodings (415), invalid or empty names, control characters, path separators, dot paths or names over 255 decoded UTF-8 bytes (400). Enforce actual size independently. Reject projected totals over 100,000,000 bytes with 409 ROOM_STORAGE_FULL.
 

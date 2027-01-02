@@ -46,16 +46,21 @@ Use decimal MB throughout. One MB equals 1,000,000 bytes.
 | Area | Technologies |
 | --- | --- |
 | Frontend | React, TypeScript, Vite, Tailwind CSS, React Router, Axios, STOMP.js |
-| Backend | Java 21 LTS, Spring Boot, Maven, Spring Web, Spring Security, Spring Data JPA, Hibernate, Spring WebSocket with STOMP, Spring AMQP, Jakarta Bean Validation, Spring Boot Actuator |
+| Backend | Java 21 LTS, Spring Boot, Maven, Spring Web, Spring Security, Spring Data JPA, Hibernate, Spring WebSocket with STOMP, Spring AMQP, Spring Task Scheduling, Jakarta Bean Validation, Spring Boot Actuator |
 | Database | MySQL with Flyway database migrations |
-| Messaging | RabbitMQ |
-| File storage | Amazon S3 with AWS SDK for Java v2. Use S3-compatible local storage for development if needed. |
-| Infrastructure and delivery | Docker, Docker Compose, Nginx, AWS EC2, AWS IAM, AWS CloudWatch, AWS CloudFormation, GitHub Actions |
+| Messaging | Spring simple STOMP broker for browser events, RabbitMQ for cleanup |
+| File storage | Private local filesystem in development and private AWS S3 with AWS SDK for Java v2 in the cloud. Spring Boot mediates both directions. |
+| Infrastructure and delivery | Docker and Docker Compose on one manually configured AWS EC2 instance with IAM |
 | Testing | JUnit 5, Mockito, Testcontainers, React testing tools, integration and concurrency tests |
 
 ## Architecture and code quality
 
-- Build a modular monolith. Do not introduce microservices, Kafka, or Kubernetes.
+- Build a modular monolith. Keep a single Spring Boot application. Do not introduce microservices, Redis, Kafka or Kubernetes.
+- Run Vite and Spring Boot separately on loopback during development. For deployment, package the Vite build as Spring Boot static resources. Serve HTTPS directly from Spring with same-origin REST and WSS. Limit React Router fallback to public browser navigation. Preserve API errors, socket upgrades and missing asset responses.
+- Keep the simple STOMP broker, Spring scheduler, Spring AMQP producer and cleanup listener in that application. Use one durable topic exchange and one primary cleanup queue with bounded retries. Recover unfinished work from MySQL at startup and periodically. Preserve existing transactional outbox writes and migrations. A relay is optional only after reliable recovery is implemented and tested.
+- Preserve room locking, storage reservations and their transaction boundaries. Enforce the same authorization, expiration and stream limits for local files and S3. Keep upload bytes outside public resources.
+- Deploy manually with three containers (application, MySQL and RabbitMQ) on one EC2 host. Require HTTPS for public use. Keep infrastructure automation and hosted CI optional. Preserve the existing verification workflow. See [deployment design](docs/deployment-design.md).
+- Follow the [roadmap](docs/development-plan.md). Phases 1–5 cover the current baseline. Phase 6 covers real-time communication, 7 file sharing, 8 cleanup, 9 verification and Docker packaging, and 10 approved manual AWS deployment and final documentation. Wait for explicit scope before starting each phase.
 - Prefer feature-based packages. Separate controllers, services, repositories, entities, DTOs, and configuration within the relevant boundaries.
 - Use constructor-based dependency injection, meaningful names, and readable, maintainable code. Avoid unnecessary lambda expressions when a simpler alternative reads more clearly.
 - Use UTC timestamps for server-side time calculations. Use database transactions wherever consistency requires them.

@@ -1,19 +1,20 @@
-# RabbitMQ and cleanup design
+# RabbitMQ and automatic cleanup • Phase 8 design
 
-RabbitMQ decouples deletion from interactive traffic. The Spring AMQP relay, scheduler and listener live in the same Spring Boot application. MySQL remains authoritative for access, leases and unfinished work. Chat and presence never traverse these queues.
+Spring Task Scheduling, the Spring AMQP producer and the cleanup listener run inside the single DropZone application. RabbitMQ carries expiry notifications only. Browser chat, file notifications and presence use Spring's in-process [simple STOMP broker](websocket-contract.md). MySQL controls access and identifies unfinished work even if the broker loses a message.
+
+**Current boundary.** RoomService.close and RoomTransactions.recordExpiry already save a minimal outbox event in the transaction that changes room state. The schema, lease methods and repositories exist. Neither periodic scanning, publication, consumption nor automatic deletion is active in Phase 5. A future worker will delete expired records, including retained development rooms. Review the target database and file root before enabling it. Use disposable fixtures for tests.
 
 ## Proposed topology
 
-Declare durable direct exchanges and durable queues. Publish persistent JSON messages with mandatory routing and publisher confirms. Use manual consumer acknowledgements and initially limit each consumer to one unacknowledged job.
+| Component | Setting |
+| --- | --- |
+| One application exchange | `dz.cleanup`, durable topic |
+| One primary queue | `dz.cleanup.work`, durable, exact binding `room.expired.v1` |
+| Publication | Persistent JSON, mandatory routing, correlated publisher confirms |
+| Consumption | Manual acknowledgements, initially one consumer with prefetch one |
+| Retry | Three attempts per delivery including the first, with proposed delays of one and four seconds. Defer persistent failures to the database recovery scan. |
 
-| Exchange | Routing key | Bound queue | Purpose |
-| --- | --- | --- | --- |
-| dz.cleanup | room.expired.v1 | dz.cleanup.work | Delete expired room |
-| dz.retry | cleanup.30s | dz.cleanup.retry.30s | 30-second queue TTL |
-| dz.retry | cleanup.5m | dz.cleanup.retry.5m | 300-second queue TTL |
-| dz.dead | cleanup.failed | dz.cleanup.dlq | Operator review |
-
-Both retry queues dead-letter expired messages to `dz.cleanup` with key `room.expired.v1`. No consumers on delay queues. Configure work queue dead-letter routing to `dz.dead` as a fallback. Restrict broker access to the application and operators. Delay queues are an optimization. Database reconciliation must recover even lost dead-letter transfers.
+Use one binding with no wildcard. Do not provision retry exchanges, delay queues, a dead-letter queue or a separate worker service. Limit broker access to the application and authorized administrators. Retry counts, delays and scan intervals are tuning proposals.
 
 ## Event v1
 
@@ -26,24 +27,24 @@ Both retry queues dead-letter expired messages to `dz.cleanup` with key `room.ex
 }
 ```
 
-Exactly these fields are allowed. IDs are UUIDs, occurredAt is the UTC time the scanner recorded expiry. Set AMQP message ID to eventId. Preserve it across retries. No names, codes, text, filenames, object keys, session material or credentials. Validate schema and version. Quarantine malformed input using only a generated incident ID and fixed failure code, never copy arbitrary payloads into logs or the DLQ.
+Use exactly the four fields of ExpiryPayload. Both IDs are UUIDs. occurredAt is the UTC time expiry was recorded, which may precede the original deadline for an owner closure. Set the AMQP message ID to eventId and reuse it on retries of that event. Never include invitation codes, session material, chat, filenames, keys or credentials. Reject malformed or unsupported messages without requeue. Record a fixed reason and a generated incident ID only. A notification alone never authorizes deletion.
 
 ## Outbox and delivery guarantees
 
-1. At startup and every proposed 30 seconds, scan indexed due ACTIVE rooms in bounded batches. Lock and recheck each. Mark EXPIRED and insert one event_outbox row in the same transaction. Crash before commit leaves both changes undone.
-2. Relay claims due unpublished rows with short database leases and locking reads that skip locked rows. Commit the claim, publish outside the transaction and correlate by event ID. Mark published only after positive confirmation with no mandatory return and matching lease. A fast consumer may already have purged the row.
-3. Negative confirm, return or timeout leaves work eligible after lease expiry or delayed retry. Back off exponentially with jitter capped at five minutes. Alarm on growing age. A crash after broker acceptance can produce duplicates.
-4. Listener validates the event against the retained outbox ID and room. An absent room is already complete. For early or mismatched requests, confirm a sanitized incident to the DLQ and ACK without deleting live data. A valid second delivery while another lease is active can be acknowledged because the scanner recovers abandoned leases.
+1. At startup and every proposed 30 seconds, scan bounded, indexed batches of due ACTIVE rooms. Lock and recheck UTC time. Use the existing expiry transaction. Never wait for RabbitMQ while holding a row lock. Access checks and socket or stream cancellation operate independently of this scan.
+2. Include owner-closed rooms, previously EXPIRED rooms and CLEANING rooms whose lease expired. Use the existing outbox by default. Claim due rows in a short transaction as described in [database design](database-design.md). Publish after commit. Mark PUBLISHED only for a matching live claim after a positive confirm without a mandatory return. A return, timeout or lost confirm can mean no delivery or duplicate delivery. Retry with bounded backoff. An absent row after successful purge needs no further update.
+3. Independently reconcile room state against progress. Allow a proposed two-minute delivery window after a confirmed send. Re-arm stalled work using a guarded update in a future transaction, respecting active claims and leases. Use a bounded scan with a fair cursor and a durable next eligible time so failed rooms cannot starve new work. Do not republish the entire backlog on every tick. Report oldest pending age, exhausted retries and stale leases without payloads.
+4. **Optional relay decision.** A simpler post-commit publisher may replace the relay only once periodic recovery has demonstrated eventual cleanup after a crash between commit and send, missing or already published events, lost deliveries, broker downtime and restart. Its recovery source must be retained rooms and leases, independent of the presence or status of an outbox row. Preserve stable event identity for retries and durable cooldowns. Until these checks pass, retain the existing transaction model and plan for the relay. No schema removal or change to current writes is authorized.
 
 ## Worker and partial failures
 
-- Acquire a unique cleanup_owner on EXPIRED or stale CLEANING under the room lock. Set CLEANING, increment cleanup_attempts and set a proposed two-minute lease. Renew before expiry and stop if ownership changes. Use database time.
-- Cancel transfers. Wait for outstanding bounded writers to settle or time out. Delete known keys and list the entire immutable room prefix in pages. Check each batch for per-key failures. Missing objects are success. Repeat listing to verify absence. Never derive prefixes from invitation codes.
-- Re-lock and verify lease ownership and expiry. In one transaction delete storage_reservations, files, messages, memberships, event_outbox and room in that order. Reap unreferenced expired sessions separately. ACK only after commit. A failure after S3 deletion repeats safe deletes. A failure after commit finds no room.
-- On transient error retain CLEANING and the owner ID but set lease_until to the current UTC time under an ownership check, then publish a confirmed retry before ACK of the original. Use 30 seconds after attempt one and five minutes after attempts two through four. At five or more failed attempts publish to the DLQ, alert and ACK only after confirmed routing. If republishing fails, leave delivery unacknowledged and close the consumer channel with backoff to avoid a hot loop.
-- A watchdog checks EXPIRED or stale CLEANING work with no progress for ten minutes. Re-arm the same outbox row by clearing published_at and scheduling another attempt, using available_at to bound repetition. After the retry budget, reconcile hourly with alerts until resolved. DLQ handling never silently abandons deletion. For manual replay, fix the cause, verify the retained expired room and re-arm its existing row. Remove resolved dead letters.
-- Independently sweep stale upload reservations and periodically compare aged S3 prefixes with the primary database. Delete only confirmed orphans after a safety interval exceeding the upload deadline, including late PUTs to purged rooms. Fail closed on database errors. See [reservation semantics](database-design.md).
+- Validate event type, room UUID and consistency with retained event metadata where available. Lock the room. An absent room is complete. Reject mismatched events, never purge ACTIVE rooms, and skip duplicates under a valid lease. Acknowledge completed or redundant work after the database check. Recovery revisits any abandoned lease.
+- Claim EXPIRED or stale CLEANING with a unique cleanup owner under lock. Commit CLEANING, increment attempts and set a proposed two-minute UTC lease. Renew during long operations and stop on loss of ownership. Recheck the lease before each destructive stage. Lease renewal and retry scheduling need Phase 8 implementation.
+- Cancel transfers and wait for bounded writers to settle. Outside the transaction delete known files and enumerate the exact immutable room UUID directory or S3 prefix, including staging leftovers. Verify absence and inspect per-object failures. Missing bytes count as success. Never use an invitation code, user filename or unverified event path for deletion.
+- Re-lock, verify current owner and unexpired lease, then purge in one transaction in [foreign key order](database-design.md#outbox-and-deletion). Reap only unreferenced expired sessions. ACK after commit. A crash after file deletion repeats safe deletes. A crash after commit finds no room.
+- For transient failures use the bounded attempt budget above, rechecking ownership before retries. On exhaustion persist a delayed next attempt or leave a recoverable expired lease, alert and end the delivery without immediate requeue. Defer repeated failures with increasing cooldown capped at an hour. When the database is unreachable, avoid confirming success, pause with backoff and allow redelivery on reconnect. The scan must still recover any lost delivery. Never abandon an expired room because the fast retry budget ran out.
+- Sweep stale reservations and reconcile aged orphan directories or S3 prefixes against the primary database, including late writes to purged rooms. Wait beyond the maximum writer lifetime. Fail closed if ownership or absence cannot be verified.
 
-Test broker downtime, unroutable publications, duplicate deliveries, consumer crashes on both sides of SQL commit, lost delay messages and partial S3 deletion. Monitor oldest expired room, outbox age, retry volume, orphan count and DLQ depth.
+## Acceptance evidence
 
-Reference for independent publisher and consumer guarantees: [RabbitMQ acknowledgements and confirms](https://www.rabbitmq.com/docs/confirms).
+Inject broker outages, returns, duplicate events, malformed input, interrupted writes, expired leases, partial deletion and process failure on both sides of SQL commit. Confirm no access after expiry, no deletion of live rooms, no hot retry loop, and eventual removal after recovery. Measure the proposed [cleanup targets](requirements.md) separately from immediate access denial.

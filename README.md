@@ -4,6 +4,20 @@
 
 Phase 5 adds the React frontend for [anonymous sessions and room management](docs/api-contract.md) on the [MySQL persistence layer](docs/database-design.md). You can create rooms, invite others by code, link or QR, see participants and storage, leave or close rooms. Chat and file transfer are disabled. Automated cleanup delivery is deferred. See the [architecture](docs/architecture.md), [phase plan](docs/development-plan.md) and [project rules](AGENTS.md).
 
+## Architecture and scope
+
+The [architecture](docs/architecture.md) separates the current local setup from the planned release. Follow the startup commands below for the existing application. The local Compose file starts MySQL and RabbitMQ only. Vite and Spring Boot run separately. React currently polls the participant list. Room access ends at the server deadline even before cleanup runs.
+
+| Phase | Planned outcome |
+| --- | --- |
+| 6 | Real-time chat, history recovery and presence through Spring WebSocket and its simple STOMP broker |
+| 7 | Authorized uploads and downloads through Spring Boot using private local files in development and private S3 in AWS |
+| 8 | Spring Task Scheduling and [RabbitMQ cleanup](docs/messaging-design.md) in the same JVM, with bounded retries and periodic recovery |
+| 9 | Essential tests, security checks and a three-container Compose release. Spring Boot serves compiled React, handles deep links and owns the HTTPS origin for REST and WSS. |
+| 10 | [Manual deployment](docs/deployment-design.md) to one EC2 instance with IAM and final documentation, subject to explicit approval |
+
+The release will run just the application, MySQL and RabbitMQ. There is no separate frontend server in that design. The current JAR does not bundle the UI. CloudFormation and additional GitHub Actions automation are optional. Local development needs no AWS credentials. See the [manual QA guide](docs/phase-1-to-5-manual-testing.md) for checks of the implemented scope.
+
 ## Windows prerequisites
 
 Use a Windows PowerShell terminal at the repository root. Install only missing tools. Docker Desktop needs Linux containers and a working virtualization backend. Finish any installer prompts and restart Windows if requested.

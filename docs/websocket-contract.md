@@ -1,10 +1,12 @@
 # WebSocket and STOMP contract
 
-Use native WebSocket at `/ws` over WSS, STOMP 1.2 and JSON UTF-8 bodies. Use Spring's in-process simple broker. Do not expose RabbitMQ to browsers. Types refer to the [REST schemas](api-contract.md).
+This is a Phase 6 target. The current frontend polls memberships and the backend has no WebSocket endpoint. Keep browser connections on the page origin. In loopback development, Vite will forward `ws://127.0.0.1:5173/ws` upgrades to the separate backend. For deployment Spring Boot will serve the application and accept `wss://<current-host>/ws` directly.
+
+Use native WebSocket at `/ws` over WSS in deployment, STOMP 1.2 and JSON UTF-8 bodies. Use Spring's in-process simple broker. Do not expose RabbitMQ to browsers. Types refer to the [REST schemas](api-contract.md).
 
 ## Establishment and permissions
 
-1. Bootstrap the cookie and CSRF token over HTTPS. Require exact allowed Origin and a live cookie during upgrade. Bind an internal session principal. Do not accept URL tokens, client principals, login or passcode headers as identity.
+1. Bootstrap the cookie and CSRF token through the same origin using HTTPS in deployment and loopback HTTP in dev. Require exact allowed Origin and a live cookie during upgrade. Bind an internal session principal. Do not accept URL tokens, client principals, login or passcode headers as identity.
 2. Require `X-CSRF-TOKEN` on CONNECT, validate the session again and negotiate heartbeats. Proposed heartbeat interval is 10 seconds each way, with a 30-second stale threshold. Failed authentication or protocol violations close the socket with a sanitized ERROR when possible.
 3. Apply an exact destination allowlist. Reject wildcard subscriptions, unexpected headers that affect routing and unsupported commands. Validate UUID segments and server-side membership on each room operation. Never trust a body-supplied room or sender.
 
@@ -41,6 +43,8 @@ Every application event has `type:string`, `roomId:uuid`, `occurredAt:time` and 
 Use an application rejection only for a valid correlation ID and authorized sender. For malformed framing or lost authorization send a generic protocol error and close without private details. A STOMP receipt is never proof of persistence. No final room event is required at expiration.
 
 ## Presence and gap recovery
+
+Phase 6 must define an authorized online snapshot alongside the roster before relying on presence reconciliation. The current Participants response has no online flag. Preserve membership and seat semantics when extending the contract. The FILES_CHANGED event, FilePage retrieval and file reconciliation below begin only in Phase 7. Leave the file interface disabled until then.
 
 - Track socket/subscription references per membership. First live room subscription makes it online, last removal or heartbeat timeout makes it offline. Leave removes the seat. Duplicate disconnects are harmless. A join without subscription appears offline in the next snapshot.
 - Reconnect with exponential jitter from 1 to 30 seconds. Revalidate the session and GET Room first. Stop for 401, 404 or 410 and clear private state. Do not loop automatically on a denied invitation.
